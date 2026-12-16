@@ -1,0 +1,7 @@
+#!/bin/sh
+# as10 prog.asm ...    assemble PDP-10 programs into prog, something to
+# run, and prog.sym for DDT.  The assembler is b/lib/as10, written in B
+# (b/as10.b) and itself a PDP-10 program.
+HERE=$(dirname "$(readlink -f "$0")")
+[ $# -ge 1 ] || { echo "usage: as10 prog.asm ..." >&2; exit 2; }
+exec $HERE/run10 $HERE/b/lib/as10 "${1%.*}" "$@"

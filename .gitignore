@@ -1,0 +1,12 @@
+run10
+garden
+lambda/lambda
+hakmem/hakmem
+*.sym
+b/lib/
+b/gen[123]/
+b/prog/*
+!b/prog/*.b
+!b/prog/*.h
+!b/prog/*.out
+__pycache__/

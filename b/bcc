@@ -1,0 +1,47 @@
+#!/bin/sh
+# bcc [-n] [-o prog] file.b ...
+# Compile B programs for run10.  Everything in the chain is a PDP-10
+# program running under run10:
+#
+#	bp	the preprocessor, for a file that begins with #
+#	bc	the compiler: B to intermediate code
+#	ba	intermediate code to assembly (threaded code)
+#	as10	the assembler, which puts the files and the runtime
+#		(brt.s, bi.s) together into something to run
+#
+# With -n the native code generator (nat.lisp, needs sbcl) stands in
+# for ba.
+set -e
+HERE=$(dirname "$(readlink -f "$0")")
+R=$HERE/../run10
+L=$HERE/lib
+native= out=
+while :; do
+	case $1 in
+	-n) native=1; shift;;
+	-o) out=$2; shift 2;;
+	*) break;;
+	esac
+done
+[ $# -gt 0 ] || { echo "usage: bcc [-n] [-o prog] file.b ..." >&2; exit 2; }
+[ -n "$out" ] || out=${1%.b}
+objs=
+for f in "$@"; do
+	n=${f%.b}
+	if [ "$(head -c1 $f)" = "#" ]; then
+		$R $L/bp $f $n.bp.b
+		$R $L/bc $n.bp.b $n.i
+		rm -f $n.bp.b
+	else
+		$R $L/bc $f $n.i
+	fi
+	if [ -n "$native" ]; then
+		sbcl --script $HERE/nat.lisp $n.i $n.s
+	else
+		$R $L/ba $n.i $n.s
+	fi
+	rm -f $n.i
+	objs="$objs $n.s"
+done
+$R $L/as10 $out $HERE/brt.s $HERE/bi.s $objs $L/printf.s $L/printn.s $HERE/math.s
+rm -f $objs
