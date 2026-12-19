@@ -6,7 +6,13 @@
 #include <sys/select.h>
 
 /* run10.c */
-extern word mem[];
+extern word *mem;
+int tick(void);
+void retry(void);
+void initcores(void);
+int setfocus(int n);
+char *coresays(int n, uint32_t *where);
+extern int focus;
 extern uint32_t pc, flags;
 extern int stopped, halted, quiet, exitcode, hostargc;
 extern char **hostargv;
@@ -103,12 +109,20 @@ go(int nsteps)
 	exitcode = 0;
 	quiet = 1;
 	b = 0;
+	retry();
 	for(first = 1; !stopped && !stopreq; first = 0){
+		int r;
 		if(!first && (b = isbreak(pc), b))
 			break;
-		word inst = mem[pc];
-		pc = (pc+1) & RT;
-		exec(inst);
+		r = tick();
+		if(r < 0){
+			typestr("\r\neverybody waits ");
+			break;
+		}
+		if(r == 0){
+			first = 1;	/* the core we watch did not move */
+			continue;
+		}
 		if(nsteps && --nsteps == 0)
 			break;
 		if(bstep && bop(mem[pc]))
@@ -191,7 +205,7 @@ loadprog(int argc, char **argv)
 	FILE *f;
 	int start;
 
-	memset(mem, 0, 01000000*sizeof(word));
+	initcores();
 	start = loadfile(argv[0]);
 	if(start < 0){
 		printf("can't load %s\r\n", argv[0]);
@@ -216,3 +230,56 @@ loadprog(int argc, char **argv)
 			defsym(name, v);
 	fclose(f);
 }
+
+/* n$J: look at core n. */
+void
+cpu_core(int n)
+{
+	if(setfocus(n) < 0)
+		err(" ? ");
+	typestr("\r\n");
+}
+
+/* $J: on to the next core there is, saying how one would have asked
+ * for it. */
+void
+cpu_nextcore(void)
+{
+	char buf[20], *s;
+	uint32_t where;
+	int i, n;
+
+	n = focus;
+	for(i = 0; i < 100; i++){
+		s = coresays(++n, &where);
+		if(s == nil){
+			n = -1;		/* around to the first */
+			continue;
+		}
+		if(strcmp(s, "-") != 0 || n == focus)
+			break;
+	}
+	setfocus(n);
+	sprintf(buf, " %d\033J\r\n", n);
+	typestr(buf);
+}
+
+/* $$V: all the cores.  The one being looked at has a star. */
+void
+cpu_cores(void)
+{
+	char buf[100], *s;
+	uint32_t where;
+	int i;
+
+	typestr("\r\n");
+	for(i = 0; s = coresays(i, &where), s; i++){
+		sprintf(buf, "%c%d %-3s ", i == focus ? '*' : ' ', i, s);
+		typestr(buf);
+		if(strcmp(s, "-") != 0)
+			typeaddr(where);
+		typestr("\r\n");
+	}
+}
+
+int cpu_focus(void) { return focus; }

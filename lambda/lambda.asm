@@ -2,11 +2,16 @@ TITLE LAMBDA
 
 ; sectorlambda, a binary lambda calculus machine, on the PDP-10.
 ; This is aap's lam10.1 with the ITS and bare-machine I/O replaced by
-; run10's system calls and the syntax changed from MIDAS to as6.  The
-; machine itself is untouched, except that it stops at the end of the
-; input instead of starting over.
+; run10's system calls.  The machine itself is untouched, except that
+; it stops at the end of the input instead of starting over.
 ;
-;	lambda <program		the program in 0s and 1s, then its input
+;	lambda [file ...]
+;
+; It reads a program in 0s and 1s (anything else is skipped) and
+; then that program's input, also 0s and 1s, and types what the
+; program makes of it.  The files are read first, one after the
+; other, then the standard input: so "lambda reverse.blc" reverses
+; what you type, and "lambda <prog" takes everything from one place.
 
 MEMTOP==400000
 
@@ -24,15 +29,13 @@ E==14	;ENV PTR
 F==15	;FREE LIST
 P==16	;PDL PTR
 
-EXIT==0
-READ==1
-WRITE==2
 
 ;   CLOSURE LAYOUT:
 ; ENV,,NEXT
 ; TERM,,REFS
 
-START:
+START:	MOVEI P,MEMTOP-2002
+	PUSHJ P,NEXTF		;THE FIRST FILE, IF THERE IS ONE
 GO:	SKIPE EOF	;NO MORE INPUT, NO MORE PROGRAMS
 	 JRST QUIT
 	SETZB C,E
@@ -169,35 +172,74 @@ GRO2:	HRLI CP,GET+4	;NIL	(DONE WITH INPUT)
 ; THE NEXT 0 OR 1 OF THE INPUT, OR 33 AT ITS END
 TYI:	SKIPE EOF
 	 JRST TYI2
-	SETZ S1,
-	MOVE S2,[XWD 070700,CHBUF]
-	MOVEI S3,1
-	UUO1 S1,READ
-	 SETZ S1,
-	JUMPE S1,TYI1
+	MOVE S1,INFD
+	.INW S1,CHBUF
+	 JRST TYI1		;NOTHING CAME
 	MOVE A,CHBUF
 	CAIE A,60
 	CAIN A,61
 	 POPJ P,
 	JRST TYI
-TYI1:	SETOM EOF
+TYI1:	SKIPN INFD		;THE END OF THE STANDARD INPUT IS THE END
+	 JRST TYI3
+	PUSHJ P,NEXTF		;THE END OF A FILE IS NOT
+	JRST TYI
+TYI3:	SETOM EOF
 TYI2:	MOVEI A,33
 	POPJ P,
 
 TYO:	MOVEM A,CHBUF
 	MOVEI S1,1
-	MOVE S2,[XWD 070700,CHBUF]
-	MOVEI S3,1
-	UUO1 S1,WRITE
+	.OUTW S1,CHBUF
 	 JFCL
 	POPJ P,
 
 QUIT:	PUSHJ P,NL
-	SETZ S1,
-	UUO1 S1,EXIT
+	.EXIT 0
 
+; THE NEXT FILE NAMED ON THE COMMAND LINE BECOMES THE INPUT,
+; OR THE STANDARD INPUT WHEN THERE ARE NO MORE
+NEXTF:	SKIPN S1,INFD
+	 JRST NEXTF1
+	.CLOSE S1,
+	SETZM INFD
+NEXTF1:	SETZM NAME
+	MOVE S1,[XWD NAME,NAME+1]
+	BLT S1,NAME+37
+	AOS ARGN
+	.CALL [	SETZ
+		SIXBIT /ARG/
+		MOVE ARGN
+		MOVE [POINT 7,NAME]
+		MOVEI 237
+		SETZM S1 ]
+	 POPJ P,
+	.CALL [	SETZ
+		SIXBIT /OPEN/
+		MOVE [POINT 7,NAME]
+		MOVEI 0
+		SETZM INFD ]
+	 JRST NOFILE
+	POPJ P,
+NOFILE:	MOVE T,[XWD 440700,NAME]
+NOF1:	ILDB A,T
+	JUMPE A,NOF2
+	PUSHJ P,TYO
+	JRST NOF1
+NOF2:	MOVEI S1,1
+	MOVE S2,[POINT 7,NOMSG]
+	MOVEI S3,17
+	.OUT S1,S2
+	 JFCL
+	.EXIT 1
+
+NOMSG:	ASCIZ /: no such file
+/
 EOF:	0
 CHBUF:	0
+INFD:	0
+ARGN:	0
+NAME:	BLOCK 40
 
 	LIT
 

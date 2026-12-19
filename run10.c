@@ -16,6 +16,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <time.h>
 
@@ -41,7 +42,7 @@ enum {
 	F_DCK  = 0000040,
 };
 
-W mem[01000000];
+W *mem;			/* the memory of the core that is running */
 uint32_t pc;
 uint32_t flags = F_USER;
 uint64_t ninst;
@@ -149,112 +150,816 @@ dpb(W bp, W b)
 }
 
 /*
- * The Unix-like personality.
- *	SYS ac,n	(opcode 001 or 104)
- * Arguments in ac, ac+1, ac+2.  Result in ac.
- * Skips on success; on failure ac has errno and there is no skip.
- * Buffers and strings are given as byte pointers in ILDB form,
- * so any byte size works; 7 is the usual one.
+ * Cores and channels.
+ *
+ * A core is a PDP-10 with its own memory.  What a core reads and writes
+ * are channels, known to it by small numbers; the other end of one is
+ * a file of the host's or another core (doc/channels.md).
+ *
+ * The calls come further down, where uuo() is.
+ *
+ * A call that has to wait does not wait inside the call.  The core is
+ * put back in front of it, with its byte pointer and its count saying
+ * how far it got, and stopped; when there is reason to think it can go
+ * on, it simply executes the call again.  So a core is never in the
+ * middle of a call: whenever one looks at it, it is about to make it.
+ * (ITS calls this PC lusering.)
  */
-enum {
-	SYS_EXIT, SYS_READ, SYS_WRITE, SYS_OPEN, SYS_CLOSE,
-	SYS_TIME, SYS_MSLEEP, SYS_GETARG
+enum { NFD = 32, NCORE = 64, QUANTUM = 5000 };
+enum { FD_FREE, FD_HOST, FD_CHAN };
+enum { M_COUNT, M_WORD };
+enum { C_RUN, C_WAIT, C_DEAD, C_HALT };	/* C_HALT: stopped by a HALT, under DDT */
+
+typedef struct Core Core;
+typedef struct End End;
+
+/* one end of a channel between cores */
+struct End {
+	Core *core;
+	End *peer;		/* nil once the other end is gone */
+	int refs;		/* how many descriptors of the core mean it */
 };
 
+typedef struct Fd Fd;
+struct Fd {
+	int type;
+	int host;
+	End *end;
+};
+
+struct Core {
+	int id;
+	W *m;
+	uint32_t pc, flags;
+	int state;
+	int stopped, halted, exitcode;
+	Fd fd[NFD];
+	/* what it waits for: to read ('r') or write ('w') at an end, with the
+	 * call's accumulator, so that the other side can serve itself; or
+	 * for a descriptor of the host's to have something; or both ('a') */
+	End *wend;
+	int wdir;
+	uint32_t wbp, wcn;	/* where its byte pointer and its count are */
+	int wmode;		/* M_COUNT, or M_WORD: one word, and it is at wbp */
+	int whost[NFD], nwhost;
+};
+
+Core *cores[NCORE];
+int ncores;
+Core *cur;
+int focus;		/* the core DDT is looking at */
+
 static void
-sys(int ac, uint32_t n)
+switchto(Core *c)
 {
-	W *a = &AC(ac), *b = &AC(ac+1), *c = &AC(ac+2);
-	char path[1024];
-	unsigned char ch;
-	int64_t r = 0;
-	W i, cnt;
-	int fd, fl;
-
-	fflush(stdout);
-	switch(n) {
-	case SYS_EXIT:
-		stopped = 1;
-		exitcode = *a & 0377;
+	if(cur == c)
 		return;
+	if(cur) {
+		cur->pc = pc;
+		cur->flags = flags;
+		cur->stopped = stopped;
+		cur->halted = halted;
+		cur->exitcode = exitcode;
+	}
+	cur = c;
+	mem = c->m;
+	pc = c->pc;
+	flags = c->flags;
+	stopped = c->stopped;
+	halted = c->halted;
+	exitcode = c->exitcode;
+}
 
-	case SYS_READ:
-		cnt = *c;
-		for(i = 0; i < cnt; i++) {
-			r = read(*a, &ch, 1);
-			if(r < 0 && errno == EINTR && i == 0 && stopreq) {
-				pc = (pc-1) & RT;	/* do it again later */
-				return;
+static Core*
+newcore(void)
+{
+	Core *c;
+
+	int i;
+
+	/* a core that is done can be had again */
+	for(i = 1; i < ncores; i++)
+		if(cores[i]->state == C_DEAD && i != focus) {
+			c = cores[i];
+			W *m = c->m;
+			memset(m, 0, 01000000*sizeof(W));
+			memset(c, 0, sizeof(Core));
+			c->m = m;
+			c->id = i;
+			c->flags = F_USER;
+			return c;
+		}
+	if(ncores == NCORE)
+		return NULL;
+	c = calloc(1, sizeof(Core));
+	c->m = calloc(01000000, sizeof(W));
+	c->id = ncores;
+	c->flags = F_USER;
+	cores[ncores++] = c;
+	return c;
+}
+
+static void
+wake(Core *c)
+{
+	if(c && c->state == C_WAIT)
+		c->state = C_RUN;
+}
+
+static void
+closefd(Core *c, int n)
+{
+	Fd *f = &c->fd[n];
+	End *e;
+
+	if(f->type == FD_HOST) {
+		if(f->host > 2)
+			close(f->host);
+	} else if(f->type == FD_CHAN) {
+		e = f->end;
+		if(--e->refs == 0) {
+			if(e->peer) {
+				e->peer->peer = NULL;
+				wake(e->peer->core);	/* it sees the end */
 			}
-			if(r <= 0) break;
-			*b = ibp(*b);
-			dpb(*b, ch);
+			free(e);
 		}
-		if(r < 0 && i == 0) goto err;
-		*a = i;
-		break;
+	}
+	f->type = FD_FREE;
+}
 
-	case SYS_WRITE:
-		cnt = *c;
-		for(i = 0; i < cnt; i++) {
-			*b = ibp(*b);
-			ch = ldb(*b);
-			r = write(*a, &ch, 1);
-			if(r <= 0) break;
+static void
+endcore(Core *c)
+{
+	int i;
+
+	for(i = 0; i < NFD; i++)
+		closefd(c, i);
+	c->state = C_DEAD;
+}
+
+/* the first core, with the host's standard files */
+void
+initcores(void)
+{
+	Core *c;
+	int i;
+
+	while(ncores > 0) {
+		c = cores[--ncores];
+		for(i = 0; i < NFD; i++)
+			if(c->fd[i].type == FD_HOST && c->fd[i].host > 2)
+				close(c->fd[i].host);
+		free(c->m);
+		free(c);
+	}
+	cur = NULL;
+	focus = 0;
+	c = newcore();
+	for(i = 0; i < 3; i++) {
+		c->fd[i].type = FD_HOST;
+		c->fd[i].host = i;
+	}
+	switchto(c);
+}
+
+void exec(W inst);
+
+/* A core that has just been made looks at channel 0 and executes what
+ * comes, word by word: the read in mode loader of the PDP-6 with a
+ * channel for the paper tape.  Whoever made it sends instructions,
+ * and the last one is a jump.  It uses accumulator 1. */
+static W rim[] = {
+	0400040000000,	/* 20	SETZ 1,		channel 0 */
+	0050040000023,	/* 21	.INW 1,23	a word, into 23 */
+	0047000000000,	/* 22	 .EXIT 0	the channel is gone */
+	0,		/* 23	the word, which is executed where it is */
+	0254000000020,	/* 24	JRST 20 */
+	0254000000020,	/* 25	JRST 20		if it skipped */
+};
+
+static int
+freefd(Core *c)
+{
+	int i;
+
+	for(i = 0; i < NFD; i++)
+		if(c->fd[i].type == FD_FREE)
+			return i;
+	return -1;
+}
+
+static int
+hostready(int fd)
+{
+	struct pollfd p;
+
+	p.fd = fd;
+	p.events = POLLIN;
+	return poll(&p, 1, 0) != 0;
+}
+
+/* Is there something to read at this end without waiting: a core
+ * waiting to write to it, or nobody any more. */
+static int
+chanready(End *e)
+{
+	End *p = e->peer;
+
+	return p == NULL || p->core->state == C_WAIT && p->core->wend == p && p->core->wdir == 'w';
+}
+
+/* the count of a transfer */
+static W
+todo(W n, int mode)
+{
+	return n;
+}
+
+static void
+did(W *n, int mode)
+{
+	*n = (*n - 1) & FW;
+}
+
+/* Move what can be moved from a core that writes to one that reads.
+ * Each keeps its place in its own pointer and count; one that moves
+ * a single word (.INW, .OUTW) is through when the word has moved.
+ * Says which of the two are through: 1 the writer, 2 the reader. */
+static int
+transfer(Core *wc, Core *rc)
+{
+	W *sv = mem;
+	W *wb = &wc->m[wc->wbp], *wn = &wc->m[wc->wcn];
+	W *rb = &rc->m[rc->wbp], *rn = &rc->m[rc->wcn];
+	int wdone = 0, rdone = 0;
+	W x;
+
+	for(;;) {
+		if(wc->wmode != M_WORD && todo(*wn, wc->wmode) == 0) wdone = 1;
+		if(rc->wmode != M_WORD && todo(*rn, rc->wmode) == 0) rdone = 1;
+		if(wdone || rdone)
+			break;
+		if(wc->wmode == M_WORD) {
+			x = *wb;
+			wdone = 1;
+		} else {
+			mem = wc->m;
+			*wb = ibp(*wb);
+			x = ldb(*wb);
+			did(wn, wc->wmode);
 		}
-		if(r < 0 && i == 0) goto err;
-		*a = i;
-		break;
+		if(rc->wmode == M_WORD) {
+			*rb = x;
+			rdone = 1;
+		} else {
+			mem = rc->m;
+			*rb = ibp(*rb);
+			dpb(*rb, x);
+			did(rn, rc->wmode);
+		}
+	}
+	mem = sv;
+	return wdone | rdone<<1;
+}
 
-	case SYS_OPEN:
-		for(i = 0; i < sizeof(path)-1; i++) {
-			*a = ibp(*a);
-			if((path[i] = ldb(*a)) == 0) break;
+/* Read ('r') or write ('w') on a channel of the running core, with
+ * the byte pointer at bpa and the count at cna in its memory, or the
+ * one word at bpa.
+ * 1: done.  0: it has to wait, and is set up to.  -1: errno.
+ * 2: one word was wanted and the other end is gone. */
+static int
+chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
+{
+	W *b = &mem[bpa], *c = &mem[cna];
+	unsigned char byte;
+	int64_t r = 0;
+	int t;
+	Fd *f;
+	End *e, *p;
+	Core *k;
+
+	if(ch >= NFD || (f = &cur->fd[ch])->type == FD_FREE) { errno = EBADF; return -1; }
+	cur->wbp = bpa;
+	cur->wcn = cna;
+	cur->wmode = mode;
+	if(f->type == FD_HOST) {
+		if(mode == M_WORD) {
+			if(dir == 'w') {
+				byte = *b;
+				return write(f->host, &byte, 1) == 1 ? 1 : -1;
+			}
+			if(!hostready(f->host)) {
+				cur->whost[cur->nwhost++] = f->host;
+				return 0;
+			}
+			r = read(f->host, &byte, 1);
+			if(r < 0 && errno == EINTR) return 0;
+			if(r <= 0) return 2;
+			*b = byte;
+			return 1;
+		}
+		while(todo(*c, mode)) {
+			if(dir == 'r') {
+				if(!hostready(f->host)) {
+					cur->whost[cur->nwhost++] = f->host;
+					return 0;
+				}
+				r = read(f->host, &byte, 1);
+				if(r < 0 && errno == EINTR) return 0;
+				if(r <= 0) break;
+				*b = ibp(*b);
+				dpb(*b, byte);
+			} else {
+				W nb = ibp(*b);
+				byte = ldb(nb);
+				r = write(f->host, &byte, 1);
+				if(r <= 0) break;
+				*b = nb;
+			}
+			did(c, mode);
+		}
+		return r < 0 ? -1 : 1;
+	}
+	e = f->end;
+	if(mode != M_WORD && todo(*c, mode) == 0)
+		return 1;
+	if((p = e->peer) == NULL) {
+		if(dir == 'r')
+			return mode == M_WORD ? 2 : 1;	/* the other end is gone */
+		errno = EPIPE;
+		return -1;
+	}
+	k = p->core;
+	if(k->state == C_WAIT && k->wend == p && k->wdir == (dir == 'r' ? 'w' : 'r')) {
+		t = dir == 'r' ? transfer(k, cur) : transfer(cur, k);
+		/* t: 1 the writer is through, 2 the reader */
+		if(t & (dir == 'r' ? 1 : 2)) {
+			/* A core with a count finds it at nothing when it makes
+			 * its call again.  One that moved a word has no such
+			 * place, so it is put behind its call here. */
+			if(k->wmode == M_WORD) {
+				k->pc = (k->pc+2) & RT;
+				k->wend = NULL;
+				k->wdir = 0;
+			}
+			wake(k);
+		}
+		if(t & (dir == 'r' ? 2 : 1))
+			return 1;
+	}
+	cur->wend = e;
+	cur->wdir = dir;
+	if(dir == 'w' && k->state == C_WAIT && k->wdir == 'a')
+		wake(k);	/* it waits for any of several */
+	return 0;
+}
+
+static int
+sysopen(char *path, W mode)
+{
+	int j, fd, fl;
+
+	switch(mode & 3) {
+	default: fl = O_RDONLY; break;
+	case 1: fl = O_WRONLY|O_CREAT|O_TRUNC; break;
+	case 2: fl = O_RDWR|O_CREAT; break;
+	case 3: fl = O_WRONLY|O_CREAT|O_APPEND; break;
+	}
+	if((j = freefd(cur)) < 0) { errno = EMFILE; return -1; }
+	fd = open(path, fl, 0644);
+	if(fd < 0) return -1;
+	if(mode & 4)		/* something to run */
+		fchmod(fd, 0755);
+	cur->fd[j].type = FD_HOST;
+	cur->fd[j].host = fd;
+	return j;
+}
+
+/* a new core, empty but for the loader, and a channel to it */
+static int
+sysspawn(void)
+{
+	End *e, *e2;
+	Core *k;
+	int j;
+
+	if((j = freefd(cur)) < 0 || (k = newcore()) == NULL) { errno = EAGAIN; return -1; }
+	e = calloc(1, sizeof(End));
+	e2 = calloc(1, sizeof(End));
+	e->core = cur;
+	e->peer = e2;
+	e->refs = 1;
+	e2->core = k;
+	e2->peer = e;
+	e2->refs = 2;
+	cur->fd[j].type = FD_CHAN;
+	cur->fd[j].end = e;
+	k->fd[0].type = k->fd[1].type = FD_CHAN;
+	k->fd[0].end = k->fd[1].end = e2;
+	k->fd[2].type = FD_HOST;
+	k->fd[2].host = 2;
+	memcpy(k->m + 020, rim, sizeof rim);
+	k->pc = 020;
+	return j;
+}
+
+/* two channels of the running core made one */
+static int
+sysjoin(W a, W b)
+{
+	End *e, *e2;
+
+	if(a >= NFD || b >= NFD || a == b ||
+	   cur->fd[a].type != FD_CHAN || cur->fd[b].type != FD_CHAN ||
+	   cur->fd[a].end->refs != 1 || cur->fd[b].end->refs != 1) { errno = EBADF; return -1; }
+	e = cur->fd[a].end;
+	e2 = cur->fd[b].end;
+	if(e->peer) e->peer->peer = e2->peer;
+	if(e2->peer) e2->peer->peer = e->peer;
+	if(e->peer) wake(e->peer->core);
+	if(e2->peer) wake(e2->peer->core);
+	free(e);
+	free(e2);
+	cur->fd[a].type = cur->fd[b].type = FD_FREE;
+	return 0;
+}
+
+/* The place in a list of n channels at la of the first that can be
+ * read without waiting; -2 if the core has to wait, -1 errno. */
+static int
+syswait(uint32_t la, W n)
+{
+	Fd *f;
+	W i, d;
+
+	for(i = 0; i < n; i++) {
+		d = mem[(la + i) & RT];
+		if(d >= NFD || (f = &cur->fd[d])->type == FD_FREE) { errno = EBADF; return -1; }
+		if(f->type == FD_HOST ? hostready(f->host) : chanready(f->end))
+			return i;
+		if(f->type == FD_HOST && cur->nwhost < NFD)
+			cur->whost[cur->nwhost++] = f->host;
+	}
+	cur->wdir = 'a';
+	return -2;
+}
+
+static void
+calling(void)
+{
+	fflush(stdout);
+	cur->nwhost = 0;
+	cur->wend = NULL;
+	cur->wdir = 0;
+}
+
+/* back in front of the call, to make it again later */
+static void
+waitcall(void)
+{
+	pc = (pc-1) & RT;
+	cur->state = C_WAIT;
+}
+
+static W
+sixbit(const char *s)
+{
+	W w = 0;
+	int i;
+
+	for(i = 0; i < 6; i++)
+		w = w<<6 | (*s ? (*s++ - 040) & 077 : 0);
+	return w;
+}
+
+/*
+ * The calls as the PDP-10 has them: an instruction for each of the
+ * things a core does with its own channels,
+ *
+ *	.IN ac,E	.OUT ac,E	the channel is in ac; at E the byte
+ *					pointer and the count, which move
+ *					along as it goes
+ *	.INW ac,E	.OUTW ac,E	one word, to or from E itself
+ *	.CLOSE ac,			the channel in ac
+ *	.SPAWN ac,			a new core; the channel to it into ac
+ *	.JOIN ac,E			the channels in ac and at E made one
+ *	.WAIT ac,E			the first of ac channels listed at E
+ *					that can be read; its place into ac
+ *	.EXIT E				done, with E for the world to see
+ *
+ * which skip when they have done it (.CLOSE and .EXIT have nothing to
+ * skip for), and one by which it asks for things by name, as on ITS:
+ *
+ *	.CALL [	SETZ
+ *		SIXBIT /NAME/
+ *		arguments
+ *		SETZ last argument ]
+ *
+ * An argument is an address; with 1000 in the left half the address
+ * itself is the argument, with 2000 it is where a result goes, with
+ * 3000 where the error code goes.  OPEN name-pointer,mode gives a
+ * channel; TIME gives seconds; SLEEP takes milliseconds; ARG n,
+ * byte-pointer,room gives the length of the n-th argument.
+ */
+enum { U_IN = 040, U_OUT, U_CLOSE, U_CALL, U_SPAWN, U_JOIN, U_WAIT, U_EXIT, U_INW, U_OUTW };
+
+static void
+call(uint32_t blk)
+{
+	W name, w, in[8];
+	uint32_t ina[8], out[8], erra;
+	char path[1024];
+	int nin, nout, i, r, t;
+	uint32_t a;
+
+	nin = nout = 0;
+	erra = 0;
+	name = mem[(blk+1) & RT];
+	for(i = 2; i < 20; i++) {
+		w = mem[(blk+i) & RT];
+		a = calcea(w, NULL);
+		t = w>>27 & 7;
+		if(t == 0 && nin < 8) { ina[nin] = a; in[nin++] = mem[a]; }
+		else if(t == 1 && nin < 8) { ina[nin] = 0; in[nin++] = a; }
+		else if(t == 2 && nout < 8) out[nout++] = a;
+		else if(t == 3) erra = a;
+		if(w & SGN)
+			break;
+	}
+	r = 0;
+	errno = EINVAL;
+	if(name == sixbit("OPEN") && nin >= 1) {
+		W bp = in[0];
+		for(i = 0; i < (int)sizeof(path)-1; i++) {
+			bp = ibp(bp);
+			if((path[i] = ldb(bp)) == 0) break;
 		}
 		path[i] = 0;
-		switch(*b & 3) {
-		default: fl = O_RDONLY; break;
-		case 1: fl = O_WRONLY|O_CREAT|O_TRUNC; break;
-		case 2: fl = O_RDWR|O_CREAT; break;
-		case 3: fl = O_WRONLY|O_CREAT|O_APPEND; break;
+		r = sysopen(path, nin > 1 ? in[1] : 0);
+		if(r >= 0 && nout > 0) mem[out[0]] = r;
+	} else if(name == sixbit("TIME")) {
+		if(nout > 0) mem[out[0]] = (W)time(NULL) & FW;
+	} else if(name == sixbit("SLEEP") && nin >= 1) {
+		usleep((in[0] & 0777777) * 1000);
+	} else if(name == sixbit("ARG") && nin >= 3) {
+		if((int)in[0] >= hostargc)
+			r = -1;
+		else {
+			W bp = in[1];
+			for(i = 0; i < (int)in[2] && hostargv[in[0]][i]; i++) {
+				bp = ibp(bp);
+				dpb(bp, hostargv[in[0]][i]);
+			}
+			if(ina[1]) mem[ina[1]] = bp;	/* the pointer moves along */
+			if(nout > 0) mem[out[0]] = i;
 		}
-		fd = open(path, fl, 0644);
-		if(fd < 0) goto err;
-		if(*b & 4)		/* something to run */
-			fchmod(fd, 0755);
-		*a = fd;
-		break;
-
-	case SYS_CLOSE:
-		if(close(*a) < 0) goto err;
-		*a = 0;
-		break;
-
-	case SYS_TIME:
-		*a = (W)time(NULL) & FW;
-		break;
-
-	case SYS_MSLEEP:
-		usleep((*a & 0777777) * 1000);
-		break;
-
-	case SYS_GETARG:
-		if((int)*a >= hostargc) { errno = EINVAL; goto err; }
-		cnt = *c;
-		for(i = 0; i < cnt && hostargv[*a][i]; i++) {
-			*b = ibp(*b);
-			dpb(*b, hostargv[*a][i]);
-		}
-		*a = i;
-		break;
-
-	default:
+	} else {
 		errno = ENOSYS;
-	err:
-		*a = errno;
+		r = -1;
+	}
+	if(r < 0) {
+		if(erra) mem[erra] = errno;
 		return;
 	}
 	pc = (pc+1) & RT;
+}
+
+static void
+uuo(int op, int ac, uint32_t ea)
+{
+	int r;
+
+	calling();
+	switch(op) {
+	case U_IN:
+	case U_OUT:
+		r = chanio(op == U_IN ? 'r' : 'w', AC(ac), ea, (ea+1) & RT, M_COUNT);
+		if(r == 0)
+			waitcall();
+		else if(r > 0)
+			pc = (pc+1) & RT;
+		return;
+	case U_INW:
+	case U_OUTW:
+		r = chanio(op == U_INW ? 'r' : 'w', AC(ac), ea, ea, M_WORD);
+		if(r == 0)
+			waitcall();
+		else if(r == 1)
+			pc = (pc+1) & RT;
+		return;
+	case U_CLOSE:
+		if(AC(ac) < NFD && cur->fd[AC(ac)].type != FD_FREE)
+			closefd(cur, AC(ac));
+		return;
+	case U_CALL:
+		call(ea);
+		return;
+	case U_SPAWN:
+		if((r = sysspawn()) >= 0) {
+			AC(ac) = r;
+			pc = (pc+1) & RT;
+		}
+		return;
+	case U_JOIN:
+		if(sysjoin(AC(ac), mem[ea]) >= 0)
+			pc = (pc+1) & RT;
+		return;
+	case U_WAIT:
+		r = syswait(ea, AC(ac));
+		if(r == -2)
+			waitcall();
+		else if(r >= 0) {
+			AC(ac) = r;
+			pc = (pc+1) & RT;
+		}
+		return;
+	case U_EXIT:
+		stopped = 1;
+		exitcode = ea & 0377;
+		return;
+	}
+}
+
+/* Let a core run for a while. */
+static void
+slice(Core *c, int n)
+{
+	W inst;
+
+	switchto(c);
+	while(n-- > 0 && c->state == C_RUN && !stopped) {
+		inst = mem[pc];
+		pc = (pc+1) & RT;
+		ninst++;
+		exec(inst);
+	}
+	if(stopped && c->state != C_DEAD) {
+		if(halted && quiet)
+			c->state = C_HALT;	/* DDT may want to go on from there */
+		else
+			endcore(c);
+	}
+}
+
+/* Nobody can run.  If cores wait for the host, wait with them. */
+static int
+hostwait(void)
+{
+	struct pollfd p[NCORE*4];
+	int i, j, n;
+
+	n = 0;
+	for(i = 0; i < ncores; i++)
+		if(cores[i]->state == C_WAIT)
+			for(j = 0; j < cores[i]->nwhost && n < NCORE*4; j++) {
+				p[n].fd = cores[i]->whost[j];
+				p[n++].events = POLLIN;
+			}
+	if(n == 0)
+		return 0;
+	poll(p, n, -1);
+	for(i = 0; i < ncores; i++)
+		if(cores[i]->nwhost)
+			wake(cores[i]);
+	return 1;
+}
+
+static void
+deadlock(void)
+{
+	Core *c;
+	int i;
+
+	fflush(stdout);
+	fprintf(stderr, "?everybody waits\n");
+	for(i = 0; i < ncores; i++) {
+		c = cores[i];
+		if(c->state != C_WAIT)
+			continue;
+		fprintf(stderr, " core %d at %06o", c->id, c->pc);
+		if(c->wend && c->wend->peer)
+			fprintf(stderr, " to %s core %d", c->wdir == 'r' ? "read from" : "write to", c->wend->peer->core->id);
+		fprintf(stderr, "\n");
+	}
+}
+
+/* Run all the cores until they are done.  The first one's exit
+ * code is the garden's. */
+static int
+runcores(void)
+{
+	int i, ran, alive;
+
+	for(;;) {
+		ran = alive = 0;
+		for(i = 0; i < ncores; i++) {
+			if(cores[i]->state == C_RUN) {
+				slice(cores[i], QUANTUM);
+				ran = 1;
+			}
+			if(cores[i]->state != C_DEAD)
+				alive = 1;
+		}
+		if(!alive)
+			break;
+		if(!ran && !hostwait()) {
+			deadlock();
+			switchto(cores[0]);
+			return 3;
+		}
+	}
+	switchto(cores[0]);
+	return exitcode;
+}
+
+/* For DDT, which watches one core: one instruction of it if it can
+ * run (1), or the others get on with theirs (0), or nothing at all
+ * can happen (-1). */
+int
+tick(void)
+{
+	Core *c;
+	int i, any, ran;
+
+	/* the watched core first, so that what it has just done to the
+	 * others has had its effect when DDT looks */
+	c = cores[focus];
+	ran = 0;
+	if(c->state == C_RUN) {
+		slice(c, 1);
+		ran = 1;
+	}
+	any = 0;
+	for(i = 0; i < ncores; i++)
+		if(i != focus && cores[i]->state == C_RUN) {
+			slice(cores[i], 200);
+			any = 1;
+		}
+	switchto(c);
+	if(ran)
+		return 1;
+	if(c->state == C_DEAD || c->state == C_HALT || any)
+		return 0;
+	if(hostwait())
+		return 0;
+	return -1;
+}
+
+/* DDT wants the core it watches to go on: to try again whatever it was
+ * waiting for, or to leave the HALT behind. */
+void
+retry(void)
+{
+	Core *c = cores[focus];
+	int i;
+
+	if(c->state == C_DEAD && focus == 0)	/* started again after it was done */
+		for(i = 0; i < 3; i++)
+			if(c->fd[i].type == FD_FREE) {
+				c->fd[i].type = FD_HOST;
+				c->fd[i].host = i;
+			}
+	c->state = C_RUN;
+}
+
+/* DDT turns to another core. */
+int
+setfocus(int n)
+{
+	if(n < 0 || n >= ncores)
+		return -1;
+	focus = n;
+	switchto(cores[n]);
+	return 0;
+}
+
+/* What a core is doing, in a few characters, for DDT's list: R it
+ * can run, <n it waits to read from core n, >n to write to it, < for
+ * something from outside, ? for the first of several, H halted,
+ * - done.  Nil when there is no such core. */
+char*
+coresays(int n, uint32_t *where)
+{
+	static char s[32];
+	Core *c;
+
+	if(n < 0 || n >= ncores)
+		return NULL;
+	c = cores[n];
+	*where = c == cur ? pc : c->pc;
+	switch(c->state) {
+	case C_RUN: return "R";
+	case C_DEAD: return "-";
+	case C_HALT: return "H";
+	}
+	if(c->wend && c->wend->peer) {
+		sprintf(s, "%c%d", c->wdir == 'r' ? '<' : '>', c->wend->peer->core->id);
+		return s;
+	}
+	if(c->wdir == 'a')
+		return "?";
+	return "<";
 }
 
 static int
@@ -624,7 +1329,7 @@ again:
 
 	switch(op >> 6) {
 	case 0:
-		if(!testmode && (op == 001)) { sys(ac, ea); return; }
+		if(!testmode && op >= 040 && op <= 051) { uuo(op, ac, ea); return; }
 		if(op >= 001 && op <= 037) {
 			/* LUUO, the real thing */
 			mem[040] = (W)op<<27 | (W)ac<<23 | ea;
@@ -636,9 +1341,6 @@ again:
 
 	case 1:
 		switch(op) {
-		case 0104:
-			if(!testmode) { sys(ac, ea); return; }
-			break;
 		case 0133:	/* IBP */
 			mem[ea] = ibp(mem[ea]);
 			return;
@@ -1008,6 +1710,8 @@ main(int argc, char *argv[])
 	int start;
 	char *p;
 
+	initcores();
+
 	/* run10 -d prog, or called by the name ddt: the debugger */
 	p = strrchr(argv[0], '/');
 	p = p ? p+1 : argv[0];
@@ -1049,14 +1753,9 @@ main(int argc, char *argv[])
 		return 0;
 	}
 	pc = start;
-	while(!stopped) {
-		W inst = mem[pc];
-		pc = (pc+1) & RT;
-		ninst++;
-		exec(inst);
-	}
+	start = runcores();
 	fflush(stdout);
 	if(trace)
 		fprintf(stderr, "%"PRIu64" instructions\n", ninst);
-	return exitcode;
+	return start;
 }

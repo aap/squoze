@@ -43,5 +43,5 @@ for f in "$@"; do
 	rm -f $n.i
 	objs="$objs $n.s"
 done
-$R $L/as10 $out $HERE/brt.s $HERE/bi.s $objs $L/printf.s $L/printn.s $HERE/math.s
+$R $L/as10 $out $HERE/brt.s $HERE/bi.s $objs $L/printf.s $L/printn.s $L/core.s $HERE/math.s
 rm -f $objs

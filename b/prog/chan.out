@@ -1,0 +1,12 @@
+HELLO, CORES
+1 from A
+1 from B
+2 from A
+2 from B
+3 from A
+3 from B
+4 from A
+4 from B
+5 from A
+5 from B
+sum 15

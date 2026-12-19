@@ -21,6 +21,7 @@
  *	sym==value			(or =)
  *	a,,b				two halves
  *	[word]				a literal; they go where LIT is, or at the end
+ *	[word ? word ? word]		of several words, also on several lines
  *	. is the location, numbers are octal, decimal with a point: 10.
  *	1.5 and 6.02E23 are floating
  *	"A is a character, 'ABC is sixbit
@@ -553,13 +554,13 @@ address(w) {
 		w =| 020000000;
 		c = peek();
 	}
-	if(c != '(' & !eos(c) & c != ']' & c != '>' & c != ',') {
+	if(c != '(' & !eos(c) & c != ']' & c != '>' & c != ',' & c != ')') {
 		e = expr();
 		w = w & LH | w+e & RH;
 	}
 	if(peek() == '(') {
 		rch();
-		e = expr();
+		e = word();		/* a whole word: (MOVSI 4,) */
 		if(peek() != ')')
 			error(") expected");
 		else
@@ -585,6 +586,10 @@ word() {
 		if(symtyp[i] == VALOP) {
 			havetok = 0;
 			return(valop(symval[i]));
+		}
+		if(symtyp[i] == PSEUDO & symval[i] == 10) {
+			havetok = 0;
+			return(sixword());	/* SIXBIT /NAME/ as one word */
 		}
 	}
 	w = expr();
@@ -627,19 +632,63 @@ word() {
  */
 literal() {
 	extrn nlit, litval, litbase, npool, pass, atype;
-	auto n, w;
+	extrn havetok, tokval, symtyp, symval, capture, capn, capv;
+	auto n, c, k, i, v 30;
 
-	if((n = nlit++) >= NLIT) {
+	/* one word or several, with ? or new lines between them; a
+	 * literal inside takes its own place before this one does */
+	k = 0;
+more:
+	c = peek();
+	if(c == '?' | c == '*n') {
+		rch();
+		goto more;
+	}
+	if(c == ';') {
+		skipline();
+		goto more;
+	}
+	if(c == 4) {
+		error("] expected");
+		return(0);
+	}
+	if(c != ']') {
+		if(k >= 30) {
+			error("Too many words in a literal");
+			exit(1);
+		}
+		/* text makes as many words as it needs */
+		if(letter(c))
+			havetok = token();
+		if(havetok == 1 & symtyp[tokval] == PSEUDO & (symval[tokval] == 6 | symval[tokval] == 7)) {
+			havetok = 0;
+			capn = 0;
+			capture = 1;
+			text(7, 5, symval[tokval] == 7);
+			capture = 0;
+			i = 0;
+			while(i < capn & k < 30)
+				v[k++] = capv[i++];
+		} else
+			v[k++] = word();
+		c = peek();
+		if(c == '?' | c == '*n' | c == ';' | c == ']')
+			goto more;
+		error("] expected");
+		return(0);
+	}
+	rch();
+	n = nlit;
+	if((nlit =+ k) >= NLIT) {
 		error("Too many literals");
 		exit(1);
 	}
-	w = word();
-	if(peek() != ']')
-		error("] expected");
-	else
-		rch();
+	i = 0;
+	while(i < k) {
+		litval[n+i] = v[i];
+		i++;
+	}
 	atype = 0;
-	litval[n] = w;
 	return(litbase[npool] + n - litfirst(npool));
 }
 
@@ -833,15 +882,44 @@ text(n, m, z) {
 		}
 		w = w<<n | c;
 		if(++k == m) {
-			putword(n == 7 ? w<<1 : w);
+			textword(n == 7 ? w<<1 : w);
 			w = k = 0;
 		}
 	}
 	if(k > 0 | z) {
 		while(k++ < m)
 			w = w<<n;
-		putword(n == 7 ? w<<1 : w);
+		textword(n == 7 ? w<<1 : w);
 	}
+}
+
+/* a word of text: into the program, or into the literal being read */
+textword(w) {
+	extrn capture, capn, capv;
+
+	if(capture) {
+		if(capn < 30)
+			capv[capn++] = w & FW;
+	} else
+		putword(w);
+}
+
+/* six characters of sixbit between two of the same character */
+sixword() {
+	auto d, c, w, k;
+
+	peek();
+	d = rch();
+	w = k = 0;
+	while((c = rch()) != d & c != '*n' & c != 4) {
+		if('a' <= c & c <= 'z')
+			c =- 040;
+		if(k++ < 6)
+			w = w<<6 | c-040 & 077;
+	}
+	while(k++ < 6)
+		w = w<<6;
+	return(w);
 }
 
 /* The labels, for DDT.  Not the ones that belong to one file, and
@@ -1027,8 +1105,13 @@ setup() {
 	define(intern("JCRY"), 0255300000000, INS);
 	define(intern("JFOV"), 0255040000000, INS);
 	define(intern("NOP"), 0255000000000, INS);
-	define(intern("SYS"), 0001000000000, INS);	/* run10's system call */
-	define(intern("UUO1"), 0001000000000, INS);
+	/* the garden's calls */
+	i = 0;
+	while(i < 10) {
+		nth(".IN .OUT .CLOSE .CALL .SPAWN .JOIN .WAIT .EXIT .INW .OUTW", i, s);
+		ins(s, "", 040 + i);
+		i++;
+	}
 
 	psop("TITLE", 1);
 	psop("SUBTTL", 1);
@@ -1071,6 +1154,9 @@ curfile;
 atype;
 savtyp;
 havetok;
+capture;
+capn;
+capv[30];
 nsym;
 symnam[NSYM];
 symfil[NSYM];

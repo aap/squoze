@@ -2,6 +2,7 @@ run10
 garden
 lambda/lambda
 hakmem/hakmem
+cores/cores
 *.sym
 b/lib/
 b/gen[123]/
@@ -10,3 +11,4 @@ b/prog/*
 !b/prog/*.h
 !b/prog/*.out
 __pycache__/
+*.swp

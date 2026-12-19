@@ -16,7 +16,9 @@ Every step is a PDP-10 program written in B, run by `../run10`:
 | `as10` | `as10.b` | the assembler; it puts the files, the library and the runtime together |
 
 `brt.s` is the runtime, `bi.s` the interpreter of the threaded code,
-`math.s` has `sqrt`, `sin` and `cos`.  `boot/` is the seed: `as10` as a
+`math.s` has `sqrt`, `sin` and `cos`, `core.b` has `boot`, which loads
+another core through its channel (`spawn`, `join`, `wait`, `readw` and
+`writew` are in the runtime; see `../doc/channels.md`).  `boot/` is the seed: `as10` as a
 program and the assembly of the tools.
 
 `bcc -n` uses the native code generator in place of `ba`.  It is the

@@ -1,5 +1,5 @@
 ; B runtime for run10, after pdp10_its/brt.2 of github.com/aap/b, with the ITS
-; calls replaced by run10's system calls.  bi.s (the interpreter, from
+; calls replaced by the garden's.  bi.s (the interpreter, from
 ; bi.1) is assembled right behind this.
 ;
 ; A native routine finds its arguments at 2(sp), 3(sp), ... and
@@ -12,7 +12,7 @@ d==4
 e==5
 s1==6
 s2==7
-s3==10	; system call arguments
+s3==10	; for the calls
 
 b.start:
 	MOVE p,pdlxp
@@ -20,15 +20,20 @@ b.start:
 ; argv: a vector, argv[0] the count, then pointers to the strings
 	SETZM argc
 argloop:
-	MOVE s1,argc
-	MOVE s2,argp
-	MOVEI s3,1000
-	UUO1 s1,7	; GETARG
+	HRRZ a,argp
+	MOVEM a,argstr	; where this one will begin
+	.CALL [	SETZ
+		SIXBIT /ARG/
+		MOVE argc	; which
+		MOVE argp	; where to; it moves along
+		MOVEI 1000
+		SETZM arglen ]
 	JRST argdone
 	MOVE b,argc
-	HRRZ a,argp
+	MOVE a,argstr
 	MOVEM a,argvec+1(b)
-	MOVEI a,2(s2)	; next free word, leaving a zero word
+	HRRZ a,argp
+	ADDI a,2	; next free word, leaving a zero word
 	HRLI a,440700
 	MOVEM a,argp
 	AOS argc
@@ -41,8 +46,7 @@ argdone:
 	JSP 16,b.ix
 	_main
 	JSP 16,b.n1
-	MOVEI a,0
-	UUO1 a,0	; EXIT
+	.EXIT 0
 
 _argv:	argvec
 _fin:	0
@@ -58,9 +62,7 @@ putch1:
 	JUMPE a,putch2
 	MOVEM a,chbuf
 	MOVE s1,_fout
-	MOVE s2,chptr
-	MOVEI s3,1
-	UUO1 s1,2	; WRITE
+	.OUTW s1,chbuf
 	JFCL 0,0
 putch2:
 	SOJG c,putch1
@@ -69,13 +71,9 @@ putch2:
 ; getchar(): 0 at end of file
 _getchar:	.+1
 	MOVE s1,_fin
-	MOVE s2,chptr
-	MOVEI s3,1
-	UUO1 s1,1	; READ
-	SETZ s1,0
+	.INW s1,chbuf
+	TDZA a,a	; nothing came
 	MOVE a,chbuf
-	SKIPG s1
-	MOVEI a,0
 reta:
 	ADD sp,b.lit1
 	PUSH sp,a
@@ -86,13 +84,15 @@ reterr:
 
 _exit:	.+1
 	MOVE a,2(sp)
-	UUO1 a,0
+	.EXIT (a)
 
 ; time(): seconds since 1970
 _time:	.+1
-	UUO1 s1,5
+	.CALL [	SETZ
+		SIXBIT /TIME/
+		SETZM callv ]
 	JFCL 0,0
-	MOVE a,s1
+	MOVE a,callv
 	JRST reta
 
 ; open(name, mode)  creat(name, perm)
@@ -114,18 +114,20 @@ open2:
 	MOVEI a,0
 	IDPB a,c
 	JUMPN a,open2
-	MOVE s1,pathp
-	MOVE s2,e
-	UUO1 s1,3	; OPEN
+	MOVEM e,omode
+	.CALL [	SETZ
+		SIXBIT /OPEN/
+		MOVE pathp	; a byte pointer to the name
+		MOVE omode
+		SETZM callv ]	; the channel
 	JRST reterr
-	MOVE a,s1
+	MOVE a,callv
 	JRST reta
 
 _close:	.+1
 	MOVE s1,2(sp)
-	UUO1 s1,4
-	JRST reterr
-	MOVE a,s1
+	.CLOSE s1,
+	MOVEI a,0
 	JRST reta
 
 ; read(fd, buf, n)  write(fd, buf, n)   n in characters
@@ -141,10 +143,49 @@ rdwr:
 	MOVE s3,4(sp)
 	XCT d
 	JRST reterr
-	MOVE a,s1
+	MOVE a,4(sp)
+	SUB a,s3	; how many were moved
 	JRST reta
-rdsys:	UUO1 s1,1
-wrsys:	UUO1 s1,2
+rdsys:	.IN s1,s2
+wrsys:	.OUT s1,s2
+
+; Cores and channels.
+; spawn(): a new core; the channel to it.  join(a, b): the channels a
+; and b made one, between whatever is at their other ends.  wait(v, n):
+; which of the n channels listed in v can be read without waiting.
+_spawn:	.+1
+	.SPAWN a,
+	JRST reterr
+	JRST reta
+_join:	.+1
+	MOVE s1,2(sp)
+	.JOIN s1,3(sp)
+	JRST reterr
+	MOVEI a,0
+	JRST reta
+_wait:	.+1
+	MOVE a,3(sp)	; how many
+	MOVE s2,2(sp)	; the list
+	.WAIT a,(s2)
+	JRST reterr
+	JRST reta
+
+; readw(fd, v, n)  writew(fd, v, n): whole words, where read and write
+; move characters
+_readw:	.+1
+	MOVE d,rdsys
+	JRST rdwrw
+_writew: .+1
+	MOVE d,wrsys
+rdwrw:	MOVE s1,2(sp)
+	MOVE s2,3(sp)
+	HRLI s2,444400
+	MOVE s3,4(sp)
+	XCT d
+	JRST reterr
+	MOVE a,4(sp)
+	SUB a,s3
+	JRST reta
 
 ; xct(inst, x): execute any one instruction, with x in accumulator 1,
 ; and give what is in accumulator 1 afterwards.  For what B has no
@@ -179,8 +220,11 @@ _lchar:	.+1
 	JRST reta
 
 chptr5:	XWD 430700,d
-chptr:	XWD 070700,chbuf
 chbuf:	0
+argstr:	0
+arglen:	0
+omode:	0
+callv:	0
 pathp:	POINT 7,pathbuf
 pathbuf:	BLOCK 100
 argc:	0

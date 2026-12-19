@@ -10,8 +10,8 @@ mkdir -p $new
 $R $prev/bp $HERE/bc.b $new/bc.b
 $R $prev/bp $HERE/bp.b $new/bp.b
 $R $prev/bp $HERE/as10.b $new/as10.b
-cp $HERE/ba.b $HERE/printf.b $HERE/printn.b $new
-for n in bc ba bp as10 printf printn; do
+cp $HERE/ba.b $HERE/printf.b $HERE/printn.b $HERE/core.b $new
+for n in bc ba bp as10 printf printn core; do
 	$R $prev/bc $new/$n.b $new/$n.i
 	$R $prev/ba $new/$n.i $new/$n.s
 done

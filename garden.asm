@@ -22,25 +22,20 @@ BP==15
 CNT==16
 P==17
 
-; system calls:  UUO1 ac,n
-EXIT==0
-WRITE==2
-TIME==5
-GETARG==7
-
 W==100		; 64 columns
 H==24		; 20 rows
 
 START:	MOVE P,[IOWD 40,STACK]
 
 	; the seed is the first argument, or the time
-	MOVEI A,1
-	MOVE B,[POINT 7,LINE]
-	MOVEI C,12
-	UUO1 A,GETARG
+	.CALL [	SETZ
+		SIXBIT /ARG/
+		MOVEI 1			; the first argument
+		MOVE [POINT 7,LINE]	; goes here
+		MOVEI 12		; ten characters of it
+		SETZM C ]		; how long it was
 	 JRST NOARG
-	SKIPN C,A
-	 JRST NOARG
+	JUMPE C,NOARG
 	MOVE B,[POINT 7,LINE]
 	SETZ D,
 DIGIT:	ILDB A,B
@@ -51,7 +46,9 @@ DIGIT:	ILDB A,B
 	ADDI D,-60(A)
 	SOJG C,DIGIT
 	JRST SEEDED
-NOARG:	UUO1 D,TIME
+NOARG:	.CALL [	SETZ
+		SIXBIT /TIME/
+		SETZM D ]
 	 JFCL
 SEEDED:	MOVEM D,SEED
 
@@ -111,8 +108,7 @@ HAIKU:	ILDB A,B
 	PUSHJ P,PUTC
 	JRST HAIKU
 DONE:	PUSHJ P,LEND
-	SETZ A,
-	UUO1 A,EXIT
+	.EXIT 0
 
 ; What is at X,Y?  Returns a character in A.
 ; Rows are twice as tall as columns are wide, so dy counts double.
@@ -202,7 +198,7 @@ LEND:	MOVEI A,12
 	MOVEI A,1
 	MOVE B,[POINT 7,LINE]
 	MOVE C,CNT
-	UUO1 A,WRITE
+	.OUT A,B
 	 JFCL
 	POPJ P,
 

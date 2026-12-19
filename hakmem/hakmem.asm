@@ -4,7 +4,7 @@ TITLE HAKMEM
 ; to read in DDT.
 ;
 ;	ddt hakmem.sav
-;	go$G		the table of contents
+;	toc$G		the table of contents
 ;	ones$G		a page: the memo's words and its code
 ;	$P		run the code of the page, ^N steps through it
 ;
@@ -29,8 +29,6 @@ ERR==14
 N==15
 P==17
 
-EXIT==0
-WRITE==2
 
 ; ---- the cells
 
@@ -197,10 +195,10 @@ ORIGIN:	BLOCK 10
 
 ; ---- the pages
 
-GO:	MOVE P,[IOWD 100,STACK]
+TOC:	MOVE P,[IOWD 100,STACK]
 	MOVE T2,[POINT 7,TGO]
 	PUSHJ P,PSTR
-	JRST 4,GO
+	JRST 4,TOC
 
 LIK:	MOVE T2,[POINT 7,TLIK]
 	MOVE A,[XWD 5,3]
@@ -604,8 +602,7 @@ SIN2:	MOVE T1,A
 	MOVEI T1,.+3
 	MOVEM T1,CONT
 	JRST CIRC.
-	SETZ S1,
-	UUO1 S1,EXIT
+	.EXIT 0
 
 ; ---- the slow ways
 
@@ -671,9 +668,7 @@ REPORT:	MOVE T1,I
 
 OUTCH:	MOVEM T1,CHBUF
 	MOVEI S1,1
-	MOVE S2,[XWD 070700,CHBUF]
-	MOVEI S3,1
-	UUO1 S1,WRITE
+	.OUTW S1,CHBUF
 	 JFCL
 	POPJ P,
 
@@ -753,7 +748,7 @@ ARGS:	200400000000			; .5
 	201400000000			; 1
 	202400000000			; 2
 	202600000000			; 3
-CELL:	EXP GO
+CELL:	EXP TOC
 CONT:	EXP DONE1
 ACS:	BLOCK 5
 CHBUF:	0

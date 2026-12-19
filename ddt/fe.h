@@ -78,3 +78,8 @@ void deinit6(void);
 void setbreak(hword a);
 void clearbreaks(void);
 void loadprog(int argc, char **argv);
+void cpu_core(int n);
+void cpu_cores(void);
+void cpu_nextcore(void);
+int cpu_focus(void);
+void typeaddr(hword a);

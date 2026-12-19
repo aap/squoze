@@ -89,6 +89,10 @@ char *helpstr =
 ↑N        single step\n\
 ◊↑N       step to B's next operation (threaded code)\n\
 ◊W        where a B program is: its calls, innermost first\n\
+<n>◊J     look at core n: what you examine, step and run is that one\n\
+◊J        on to the next core\n\
+◊◊V       all the cores: R can run, <n >n waits to read from or write to core n,\n\
+          < waits for the outside, ? for the first of several, H halted, - done\n\
 <loc>◊B   set breakpoint at <loc>\n\
 ◊B        remove all breakpoints\n\
 ↑Z        (while the program runs) back to DDT\n\

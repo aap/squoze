@@ -344,6 +344,9 @@ typeaddr(hword a)
 		typenum(a);
 }
 
+/* the garden's calls, opcodes 040 and up */
+static char *gcalls[] = { ".IN", ".OUT", ".CLOSE", ".CALL", ".SPAWN", ".JOIN", ".WAIT", ".EXIT", ".INW", ".OUTW" };
+
 word
 parsesym(void)
 {
@@ -368,6 +371,9 @@ parsesym(void)
 	for(i = 0; i < 8; i++)
 		if(strcasecmp(iomnemonics[i], bufstart) == 0)
 			return (word)0700<<27 | i<<23;
+	for(i = 0; i < 10; i++)
+		if(strcasecmp(gcalls[i], bufstart) == 0)
+			return (040+i) << 27;
 	return BUF_ERR;
 }
 
@@ -545,6 +551,32 @@ prword(int mode, word wd)
 			typestr(findsymval(wd));
 		else if(bop(wd))
 			typestr(bop(wd));	/* B's threaded code: b.x for JSP 16,b.x */
+		else if((wd>>27) >= 040 && (wd>>27) <= 051){
+			/* the garden's calls */
+			char sbuf[100], *sy;
+			int n = sprintf(sbuf, "%s ", gcalls[(wd>>27) - 040]);
+			if((wd>>27) == 043 && (wd & 037000000) == 0){
+				/* a call by name: the name is the second word of its block */
+				word nm = examine(((wd & RT) + 1) & RT);
+				int i;
+				sbuf[n++] = '[';
+				for(i = 30; i >= 0; i -= 6)
+					if(nm>>i & 077)
+						sbuf[n++] = (nm>>i & 077) + 040;
+				sbuf[n++] = ']';
+				sbuf[n] = 0;
+				typestr(sbuf);
+			}else{
+			if((wd>>27) != 043 && (wd>>27) != 047)
+				n += sprintf(sbuf+n, "%o,", (int)(wd>>23 & 017));
+			if(wd & 020000000) n += sprintf(sbuf+n, "@");
+			sy = findsymval(wd & RT);
+			if(sy && (wd & RT) >= 020) n += sprintf(sbuf+n, "%s", sy);
+			else if((wd & RT) || (wd>>27) == 047) n += sprintf(sbuf+n, "%o", (int)(wd & RT));
+			if(wd>>18 & 017) n += sprintf(sbuf+n, "(%o)", (int)(wd>>18 & 017));
+			typestr(sbuf);
+			}
+		}
 		else
 			typestr(disasm(wd));
 		break;
@@ -668,7 +700,6 @@ ddtmain(int argc, char *argv[])
 	word t;
 
 	init6();
-	mnemonics[1] = "SYS";
 	if(argc > 1)
 		loadprog(argc-1, argv+1);
 
@@ -695,6 +726,11 @@ ddtmain(int argc, char *argv[])
 				t = examine(APR_PC);
 				/* TODO: maybe do something different on stop? */
 				typestrnl("\n");
+				if(cpu_focus()){	/* not the first core: say which */
+					char cb[16];
+					sprintf(cb, "%d: ", cpu_focus());
+					typestr(cb);
+				}
 				typeaddr(t);
 				if(!isrunning())
 					typestr(">>");
@@ -796,6 +832,20 @@ ddtmain(int argc, char *argv[])
 
 			case 'W':
 				bwhere();
+				break;
+
+			case 'J':
+				if(endword(&t))
+					cpu_core(t & RT);
+				else
+					cpu_nextcore();
+				break;
+
+			case 'V':
+				if(flags & CCF)
+					cpu_cores();
+				else
+					err(" ?? ");
 				break;
 
 			case 'F':
