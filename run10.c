@@ -17,6 +17,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <poll.h>
+#include <time.h>
+#include "lds1/lds1.h"
+#include "screen.h"
 #include <sys/stat.h>
 #include <time.h>
 
@@ -199,6 +202,7 @@ struct Core {
 	 * for a descriptor of the host's to have something; or both ('a') */
 	End *wend;
 	int wdir;
+	double wtime;		/* or for this time to come, if it is not 0 */
 	uint32_t wbp, wcn;	/* where its byte pointer and its count are */
 	int wmode;		/* M_COUNT, or M_WORD: one word, and it is at wbp */
 	int whost[NFD], nwhost;
@@ -208,6 +212,83 @@ Core *cores[NCORE];
 int ncores;
 Core *cur;
 int focus;		/* the core DDT is looking at */
+
+/*
+ * Time, in microseconds.  Left to themselves the cores run as fast as
+ * the host lets them and the time is the host's.  Once a core has a
+ * display (the LDS-1, lds1/), time is counted in instructions, 2.5
+ * microseconds each, and the whole garden is held to that pace, so
+ * that the display and its program see each other at the speed of 1970.
+ */
+static double now;
+static double wallbase;		/* the host's clock when now was 0 */
+static double lastpace;
+int realtime = 1;		/* -f: do not hold simulated time to the host's */
+static double timelimit;	/* -T: stop after this much of it */
+static Core *dpcore;		/* the core that has the display */
+static double wall(void);
+static Core *rascore;		/* the core whose memory holds the raster */
+static int coreimage;		/* the raster is a whole core, to look at */
+static int noscreen;		/* -n: show nothing, say at the end what was drawn */
+
+/* the screen wants looking after: its raster shown, its window's
+ * events taken, and the pointer handed on as the display's tablet */
+static void
+screentick(void)
+{
+	int rx, ry, sx, sy, b;
+
+	if(dpcore == NULL && rascore == NULL)
+		return;
+	screen_tick(dpcore ? now : wall() - wallbase);
+	if(coreimage) {		/* say what the pointer is on */
+		char buf[64];
+		uint32_t a;
+		screen_mouse(&rx, &ry, &sx, &sy, &b);
+		a = (ry<<8 | rx>>2) & RT;
+		snprintf(buf, sizeof buf, "%o/   %06o,,%06o", a,
+			(unsigned)(rascore->m[a]>>18), (unsigned)(rascore->m[a] & RT));
+		screen_title(buf);
+	}
+	if(dpcore) {
+		screen_mouse(&rx, &ry, &sx, &sy, &b);
+		lds1_tablet(sx, sy, b & 1 ? 2 : 1);
+	}
+}
+
+static double
+wall(void)
+{
+	struct timespec t;
+
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec*1e6 + t.tv_nsec/1e3;
+}
+
+/* what time it is */
+static double
+clocknow(void)
+{
+	if(dpcore == NULL)
+		now = wall() - wallbase;
+	return now;
+}
+
+/* with a display: wait until the host's clock has caught up */
+static void
+pace(void)
+{
+	double d;
+
+	screentick();
+	lastpace = now;
+	if(!realtime)
+		return;
+	while((d = now - (wall() - wallbase)) > 2000) {
+		usleep((useconds_t)(d > 5000 ? 5000 : d));
+		screentick();
+	}
+}
 
 static void
 switchto(Core *c)
@@ -239,7 +320,7 @@ newcore(void)
 
 	/* a core that is done can be had again */
 	for(i = 1; i < ncores; i++)
-		if(cores[i]->state == C_DEAD && i != focus) {
+		if(cores[i]->state == C_DEAD && i != focus && cores[i] != dpcore) {
 			c = cores[i];
 			W *m = c->m;
 			memset(m, 0, 01000000*sizeof(W));
@@ -296,6 +377,10 @@ endcore(Core *c)
 	for(i = 0; i < NFD; i++)
 		closefd(c, i);
 	c->state = C_DEAD;
+	if(c == rascore && !coreimage) {
+		screen_raster(NULL, 0, 0, 0);
+		rascore = NULL;
+	}
 }
 
 /* the first core, with the host's standard files */
@@ -527,7 +612,12 @@ sysopen(char *path, W mode)
 	case 3: fl = O_WRONLY|O_CREAT|O_APPEND; break;
 	}
 	if((j = freefd(cur)) < 0) { errno = EMFILE; return -1; }
-	fd = open(path, fl, 0644);
+	if(strcmp(path, "KBD:") == 0)	/* the keys of the screen */
+		fd = screen_keys();
+	else if(strcmp(path, "MOUSE:") == 0)	/* and what its pointer does */
+		fd = screen_pointer();
+	else
+		fd = open(path, fl, 0644);
 	if(fd < 0) return -1;
 	if(mode & 4)		/* something to run */
 		fchmod(fd, 0755);
@@ -614,6 +704,40 @@ calling(void)
 	cur->wdir = 0;
 }
 
+/* SLEEP: milliseconds.  Given by address, the word is made minus the
+ * time to wake up at, as ITS does it, so that the call can be made
+ * again and knows how long is left; given as a number, the core
+ * remembers. */
+static int
+syssleep(W ms, uint32_t a)
+{
+	double t = clocknow();
+
+	if(a) {
+		W v = mem[a];
+		if(v == 0)
+			return 1;
+		if(!(v & SGN)) {
+			v = (W)(t/1000) + v;
+			mem[a] = (FW+1 - v) & FW;
+		} else
+			v = (FW+1 - v) & FW;
+		if(t/1000 >= (double)v) {
+			mem[a] = 0;
+			return 1;
+		}
+		cur->wtime = (double)v * 1000;
+		return 0;
+	}
+	if(cur->wtime == 0)
+		cur->wtime = t + (double)ms * 1000;
+	if(t >= cur->wtime) {
+		cur->wtime = 0;
+		return 1;
+	}
+	return 0;
+}
+
 /* back in front of the call, to make it again later */
 static void
 waitcall(void)
@@ -676,6 +800,8 @@ call(uint32_t blk)
 	nin = nout = 0;
 	erra = 0;
 	name = mem[(blk+1) & RT];
+	if(name != sixbit("SLEEP"))
+		cur->wtime = 0;
 	for(i = 2; i < 20; i++) {
 		w = mem[(blk+i) & RT];
 		a = calcea(w, NULL);
@@ -698,10 +824,39 @@ call(uint32_t blk)
 		path[i] = 0;
 		r = sysopen(path, nin > 1 ? in[1] : 0);
 		if(r >= 0 && nout > 0) mem[out[0]] = r;
+	} else if(name == sixbit("RASTER") && nin >= 3) {
+		/* a raster of w by h points in our memory is the screen, of a
+		 * depth of 1 if none is given (screen.h) */
+		uint32_t a = in[0] & RT;
+		int w = in[1], h = in[2], d = nin > 3 ? in[3] : 1;
+		W n;
+		if(w <= 0 || h <= 0 || w > 4096 || h > 4096 || d != 1 && d != 9 && d != 3
+		|| rascore && rascore != cur)
+			r = -1;
+		else {
+			n = d == 1 ? (W)((w+31)/32)*h : d == 9 ? (W)((w+3)/4)*h : (W)((w+2)/3)*((h+2)/3);
+			if(a + n > 01000000)
+				r = -1;
+			else {
+				rascore = cur;
+				coreimage = 0;
+				screen_raster(cur->m + a, w, h, d);
+			}
+		}
+	} else if(name == sixbit("MOUSE")) {
+		/* where the pointer is on the raster, and its buttons */
+		int rx, ry, sx, sy, b;
+		screen_mouse(&rx, &ry, &sx, &sy, &b);
+		if(nout > 0) mem[out[0]] = rx;
+		if(nout > 1) mem[out[1]] = ry;
+		if(nout > 2) mem[out[2]] = b;
 	} else if(name == sixbit("TIME")) {
 		if(nout > 0) mem[out[0]] = (W)time(NULL) & FW;
 	} else if(name == sixbit("SLEEP") && nin >= 1) {
-		usleep((in[0] & 0777777) * 1000);
+		if(!syssleep(in[0], ina[0])) {
+			waitcall();
+			return;
+		}
 	} else if(name == sixbit("ARG") && nin >= 3) {
 		if((int)in[0] >= hostargc)
 			r = -1;
@@ -731,6 +886,8 @@ uuo(int op, int ac, uint32_t ea)
 	int r;
 
 	calling();
+	if(op != U_CALL)
+		cur->wtime = 0;
 	switch(op) {
 	case U_IN:
 	case U_OUT:
@@ -781,18 +938,24 @@ uuo(int op, int ac, uint32_t ea)
 	}
 }
 
-/* Let a core run for a while. */
-static void
+/* Let a core run for a while.  Says how many instructions it did. */
+static int
 slice(Core *c, int n)
 {
 	W inst;
+	int done = 0;
 
 	switchto(c);
 	while(n-- > 0 && c->state == C_RUN && !stopped) {
 		inst = mem[pc];
 		pc = (pc+1) & RT;
 		ninst++;
+		done++;
 		exec(inst);
+		if(c == dpcore) {	/* the display keeps step with its program */
+			now += 2.5;
+			lds1_run_until(now);
+		}
 	}
 	if(stopped && c->state != C_DEAD) {
 		if(halted && quiet)
@@ -800,27 +963,77 @@ slice(Core *c, int n)
 		else
 			endcore(c);
 	}
+	return done;
 }
 
-/* Nobody can run.  If cores wait for the host, wait with them. */
+/* The cores have had a turn: most did most instructions, of which
+ * ndp were the display's core's and are counted already. */
+static void
+elapse(int most, int ndp)
+{
+	int i;
+
+	if(dpcore) {
+		if(most > ndp)
+			now += (most - ndp) * 2.5;
+		lds1_run_until(now);
+		if(now - lastpace > 5000)
+			pace();
+	} else {
+		clocknow();
+		screentick();
+	}
+	for(i = 0; i < ncores; i++)
+		if(cores[i]->state == C_WAIT && cores[i]->wtime && cores[i]->wtime <= now)
+			wake(cores[i]);
+}
+
+/* Nobody can run.  If there is something to wait for (the host, a
+ * time, the display going on by itself) wait for it, and say so. */
 static int
-hostwait(void)
+idle(void)
 {
 	struct pollfd p[NCORE*4];
-	int i, j, n;
+	double first, step;
+	int i, j, n, dp;
 
 	n = 0;
-	for(i = 0; i < ncores; i++)
-		if(cores[i]->state == C_WAIT)
-			for(j = 0; j < cores[i]->nwhost && n < NCORE*4; j++) {
-				p[n].fd = cores[i]->whost[j];
-				p[n++].events = POLLIN;
-			}
-	if(n == 0)
+	first = 0;
+	for(i = 0; i < ncores; i++) {
+		if(cores[i]->state != C_WAIT)
+			continue;
+		for(j = 0; j < cores[i]->nwhost && n < NCORE*4; j++) {
+			p[n].fd = cores[i]->whost[j];
+			p[n++].events = POLLIN;
+		}
+		if(cores[i]->wtime && (first == 0 || cores[i]->wtime < first))
+			first = cores[i]->wtime;
+	}
+	dp = dpcore && lds1_running();
+	if(n == 0 && first == 0 && !dp)
 		return 0;
-	poll(p, n, -1);
+	if(dpcore) {
+		/* a millisecond of the display's time, or up to the first waker */
+		step = 1000;
+		if(first && first - now < step)
+			step = first > now ? first - now : 0;
+		now += step;
+		lds1_run_until(now);
+		pace();
+		if(n)
+			poll(p, n, 0);
+	} else {
+		int ms;
+		clocknow();
+		ms = first ? (first > now ? (int)((first - now)/1000) + 1 : 0) : -1;
+		if(rascore && (ms < 0 || ms > 16))
+			ms = 16;	/* the screen is to be looked after meanwhile */
+		poll(p, n, ms);
+		clocknow();
+		screentick();
+	}
 	for(i = 0; i < ncores; i++)
-		if(cores[i]->nwhost)
+		if(cores[i]->state == C_WAIT && (cores[i]->nwhost || cores[i]->wtime && cores[i]->wtime <= now))
 			wake(cores[i]);
 	return 1;
 }
@@ -844,30 +1057,42 @@ deadlock(void)
 	}
 }
 
-/* Run all the cores until they are done.  The first one's exit
- * code is the garden's. */
+/* Run all the cores until they are done, and the display until its
+ * program stops.  The first core's exit code is the garden's. */
 static int
 runcores(void)
 {
-	int i, ran, alive;
+	int i, n, most, ndp, alive;
 
 	for(;;) {
-		ran = alive = 0;
+		most = ndp = alive = 0;
 		for(i = 0; i < ncores; i++) {
 			if(cores[i]->state == C_RUN) {
-				slice(cores[i], QUANTUM);
-				ran = 1;
+				n = slice(cores[i], QUANTUM);
+				if(n > most) most = n;
+				if(cores[i] == dpcore) ndp = n;
 			}
 			if(cores[i]->state != C_DEAD)
 				alive = 1;
 		}
-		if(!alive)
+		if(most)
+			elapse(most, ndp);
+		if(timelimit && clocknow() >= timelimit || screen_quit())
 			break;
-		if(!ran && !hostwait()) {
+		if(!alive && !(dpcore && lds1_running()))
+			break;
+		if(!most && !idle()) {
 			deadlock();
 			switchto(cores[0]);
 			return 3;
 		}
+	}
+	if(dpcore)
+		lds1_present();
+	if(noscreen) {
+		long f, l;
+		screen_stats(&f, &l);
+		fprintf(stderr, "%ld refreshes, %ld lines\n", f, l);
 	}
 	switchto(cores[0]);
 	return exitcode;
@@ -880,7 +1105,7 @@ int
 tick(void)
 {
 	Core *c;
-	int i, any, ran;
+	int i, n, most, ran;
 
 	/* the watched core first, so that what it has just done to the
 	 * others has had its effect when DDT looks */
@@ -890,19 +1115,23 @@ tick(void)
 		slice(c, 1);
 		ran = 1;
 	}
-	any = 0;
+	most = 0;
 	for(i = 0; i < ncores; i++)
 		if(i != focus && cores[i]->state == C_RUN) {
-			slice(cores[i], 200);
-			any = 1;
+			n = slice(cores[i], 200);
+			if(n > most) most = n;
 		}
+	if(ran || most)
+		elapse(most > ran ? most : ran, c == dpcore ? ran : 0);
 	switchto(c);
 	if(ran)
 		return 1;
-	if(c->state == C_DEAD || c->state == C_HALT || any)
+	if(c->state == C_DEAD || c->state == C_HALT || most)
 		return 0;
-	if(hostwait())
+	if(idle()) {
+		switchto(c);
 		return 0;
+	}
 	return -1;
 }
 
@@ -923,6 +1152,45 @@ retry(void)
 	c->state = C_RUN;
 }
 
+/* A core's whole memory as a picture: 1024 by 1024 points of colour,
+ * four to a word, 400 words to a line.  The first three octal digits
+ * of a word are its first point, so an instruction's operation is a
+ * colour. */
+void
+showcore(Core *c)
+{
+	if(c == NULL) {
+		if(coreimage) {
+			coreimage = 0;
+			rascore = NULL;
+			screen_raster(NULL, 0, 0, 0);
+		}
+		return;
+	}
+	if(rascore && !coreimage)
+		return;		/* a program has the screen */
+	coreimage = 1;
+	rascore = c;
+	screen_raster(c->m, 1024, 1024, 9);
+}
+
+/* DDT's :image, and what it does while it waits for a key */
+int
+ddtimage(void)
+{
+	if(coreimage)
+		showcore(NULL);
+	else
+		showcore(cores[focus]);
+	return coreimage;
+}
+
+void
+ddtidle(void)
+{
+	screentick();
+}
+
 /* DDT turns to another core. */
 int
 setfocus(int n)
@@ -931,6 +1199,8 @@ setfocus(int n)
 		return -1;
 	focus = n;
 	switchto(cores[n]);
+	if(coreimage)
+		showcore(cores[n]);
 	return 0;
 }
 
@@ -1580,6 +1850,23 @@ again:
 		return;
 
 	case 7:
+		/* Device 130 is the display.  The first core to speak to it has
+		 * it, and its memory is the memory the display works in. */
+		if(!testmode && (inst>>24 & 0774) == 0130 && (dpcore == NULL || dpcore == cur)) {
+			if(dpcore == NULL) {
+				clocknow();
+				dpcore = cur;
+				lds1_attach(cur->m);
+			}
+			switch(inst>>23 & 7) {
+			case 3: lds1_datao(mem[ea]); break;			/* DATAO */
+			case 4: lds1_cono(ea); break;				/* CONO */
+			case 5: mem[ea] = lds1_coni(); break;			/* CONI */
+			case 6: if((lds1_coni() & ea) == 0) pc = (pc+1) & RT; break;	/* CONSZ */
+			case 7: if((lds1_coni() & ea) != 0) pc = (pc+1) & RT; break;	/* CONSO */
+			}
+			return;
+		}
 		die("I/O instruction in user mode", inst);
 		return;
 	}
@@ -1702,6 +1989,7 @@ loadfile(const char *path)
 }
 
 int ddtmain(int argc, char *argv[]);
+static int wantimage;
 static int dump;
 
 int
@@ -1711,6 +1999,8 @@ main(int argc, char *argv[])
 	char *p;
 
 	initcores();
+	wallbase = wall();
+	lds1_powerup();
 
 	/* run10 -d prog, or called by the name ddt: the debugger */
 	p = strrchr(argv[0], '/');
@@ -1722,6 +2012,12 @@ main(int argc, char *argv[])
 
 	while(argc > 1 && argv[1][0] == '-') {
 		if(strcmp(argv[1], "-t") == 0) trace = 1;
+		/* the screen, and how time passes */
+		else if(strcmp(argv[1], "-L") == 0) lds1_trace(1);
+		else if(strcmp(argv[1], "-f") == 0) realtime = 0;
+		else if(strcmp(argv[1], "-T") == 0 && argc > 2) { timelimit = atof(argv[2]) * 1e6; argc--; argv++; }
+		else if(strcmp(argv[1], "-n") == 0) { noscreen = 1; screen_none(); }
+		else if(strcmp(argv[1], "-i") == 0) wantimage = 1;
 		else if(strcmp(argv[1], "-D") == 0) dump = 1;
 		else if(strcmp(argv[1], "-T") == 0) {
 			vectest(stdin);
@@ -1732,6 +2028,10 @@ main(int argc, char *argv[])
 	if(argc < 2) {
 	usage:
 		fprintf(stderr, "usage: run10 [-t] prog [args]\n"
+				"       for a program with a picture:\n"
+				"       -n  no screen, say at the end what was drawn\n"
+				"       -i  the core as a picture: 1024 by 1024, four points of colour to a word\n"
+				"       -f  as fast as it goes   -T seconds  stop then   -L  trace the display\n"
 				"       run10 -d [prog [args]]	DDT; also as ddt\n"
 				"       run10 -T <vectors\n");
 		return 2;
@@ -1753,6 +2053,8 @@ main(int argc, char *argv[])
 		return 0;
 	}
 	pc = start;
+	if(wantimage)
+		showcore(cores[0]);
 	start = runcores();
 	fflush(stdout);
 	if(trace)

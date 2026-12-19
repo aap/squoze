@@ -722,6 +722,7 @@ ddtmain(int argc, char *argv[])
 		if(hasinput(0)){
 			ch = tyi();
 		}else{
+			cpu_idle();	/* the screen, if there is one, is looked after */
 			if(started && (!isrunning() || isstopped())){
 				t = examine(APR_PC);
 				/* TODO: maybe do something different on stop? */

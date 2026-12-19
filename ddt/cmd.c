@@ -42,6 +42,8 @@ c_listf(int argc, char *argv[])
 }
 
 void c_quit(int argc, char *argv[]) { quit(); }
+/* the core being looked at as a picture on the screen, on and off */
+void c_image(int argc, char *argv[]) { cpu_image(); }
 
 struct {
 	char *cmd;
@@ -49,6 +51,7 @@ struct {
 } cmdtab[] = {
 	{ "load", c_load },
 	{ "listf", c_listf },
+	{ "image", c_image },
 	{ "quit", c_quit },
 	{ "kill", c_quit },
 	{ nil, nil }

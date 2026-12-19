@@ -82,4 +82,6 @@ void cpu_core(int n);
 void cpu_cores(void);
 void cpu_nextcore(void);
 int cpu_focus(void);
+void cpu_idle(void);
+int cpu_image(void);
 void typeaddr(hword a);

@@ -149,6 +149,39 @@ rdwr:
 rdsys:	.IN s1,s2
 wrsys:	.OUT s1,s2
 
+; msleep(n): wait n thousandths of a second.  The call keeps its place
+; in our argument, so it can be made again.
+_msleep:	.+1
+	.CALL [	SETZ
+		SIXBIT /SLEEP/
+		SETZ 2(sp) ]
+	JFCL 0,0
+	JRST b.n11
+
+; raster(v, w, h, d): the w by h points at v are the screen, of depth d:
+; 1 a bit a point, 9 a colour a point, 3 blocks of 3 by 3.
+_raster:	.+1
+	.CALL [	SETZ
+		SIXBIT /RASTER/
+		MOVE 2(sp)
+		MOVE 3(sp)
+		MOVE 4(sp)
+		SETZ 5(sp) ]
+	JFCL 0,0
+	JRST b.n11
+
+; mouse(v): where the pointer is, v[0] across and v[1] down, and its
+; buttons in v[2].
+_mouse:	.+1
+	MOVE a,2(sp)
+	.CALL [	SETZ
+		SIXBIT /MOUSE/
+		MOVEM 0(a)
+		MOVEM 1(a)
+		SETZM 2(a) ]
+	JFCL 0,0
+	JRST b.n11
+
 ; Cores and channels.
 ; spawn(): a new core; the channel to it.  join(a, b): the channels a
 ; and b made one, between whatever is at their other ends.  wait(v, n):

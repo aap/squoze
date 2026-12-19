@@ -283,3 +283,9 @@ cpu_cores(void)
 }
 
 int cpu_focus(void) { return focus; }
+
+/* the core as a picture, on and off; and what to do while waiting */
+void ddtidle(void);
+int ddtimage(void);
+void cpu_idle(void) { ddtidle(); }
+int cpu_image(void) { return ddtimage(); }

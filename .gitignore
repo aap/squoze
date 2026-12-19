@@ -3,6 +3,11 @@ garden
 lambda/lambda
 hakmem/hakmem
 cores/cores
+lds1/cube
+raster/sketch
+raster/image
+raster/blocks
+raster/type
 *.sym
 b/lib/
 b/gen[123]/
