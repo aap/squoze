@@ -256,6 +256,26 @@ Since the instructions can be anything, this is also the transputer's
 peek and poke: a core that has not been started can be asked for the
 contents of its memory with a `WRITE`.
 
+### Time
+
+`.CALL [SETZ ? SIXBIT /SLEEP/ ? SETZ T]` waits T thousandths of a second.
+Like every call it can be made again: the word at T becomes minus the
+time to wake up at, which is how ITS does it.  Only the core that
+sleeps waits.  Time is the host's, until a core takes the display
+(`lds1/`); then it is counted in instructions and everything is held to
+that pace.
+
+### Pictures
+
+Two things can be on the screen (`screen.c`), and neither is a channel
+yet.  A core can have the LDS-1 (`lds1/`), which draws lines out of
+that core's memory; and a core can name a stretch of its memory as a
+raster of one bit a point (`.CALL RASTER`, `raster/`).  The pointer is
+read with `.CALL MOUSE`, or is the LDS-1's tablet.  The keys and the
+pointer's events are opened as `KBD:` and `MOUSE:` and read like
+files, so a core waits for them (`raster/README.md`).  Open: pictures
+from more than one core; who has the keys when several want them.
+
 ### DDT
 
 `n$J` turns DDT to core n, `$J` to the next one, and `$$V` lists them:
@@ -274,7 +294,6 @@ two cores to each other.  `stuck.b`: two cores waiting for each other.
 
 ### Not there
 
-- A core cannot wait for a time; `MSLEEP` holds everybody up.
 - Counts are 18 bits.
 - Processes inside one core.
 
