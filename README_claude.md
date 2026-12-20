@@ -29,7 +29,7 @@ built by PDP-10 programs that `run10` runs.
 | `hakmem/` | HAKMEM's programming hacks, as a document to read in DDT (`ddt hakmem/hakmem`, then `toc$G`) |
 | `cores/` | cores and channels, as a document to read in DDT (`ddt cores/cores`, then `toc$G`); `doc/channels.md` is the long form |
 | `lds1/` | the Evans & Sutherland LDS-1, a line drawing display of 1969, as a device a core can have; a cube in B (`lds1/cube`) |
-| `raster/` | pictures in a core's memory: one bit a point (`raster/sketch`, the pointer draws), colour (`raster/image`), blocks, letters and keys (`raster/type`); and the core itself as a picture (`run10 -i`, DDT's `:image`) |
+| `raster/` | pictures in a core's memory: one bit a point (`raster/sketch`, the pointer draws), colour (`raster/image`), blocks, letters and keys (`raster/type`), a terminal that runs any program, and a shell to run in it (`raster/term sh`); and the core itself as a picture (`run10 -i`, DDT's `:image`) |
 | `screen.c` | the host's screen, on SDL: a window, or the bare console with `SDL_VIDEODRIVER=kmsdrm` |
 | `lambda/` | sectorlambda, a binary lambda calculus machine (`echo 1101000 \| lambda/lambda lambda/reverse.blc`) |
 

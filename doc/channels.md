@@ -265,6 +265,47 @@ sleeps waits.  Time is the host's, until a core takes the display
 (`lds1/`); then it is counted in instructions and everything is held to
 that pace.
 
+### Waiting to write
+
+`.WAIT`'s list may hold a channel with the sign bit set: that one
+counts when it can be written, which is when the core at the other
+end waits to read.  The transputer has no such thing, since across a
+real link nobody can know; here one program runs all the cores and
+does know.  It is what lets one core stand between a keyboard and a
+program without a third to hold the typing (`raster/term.b`).
+
+### The end, for now
+
+A channel goes both ways and closing it ends both.  To say only "that
+is all from me":
+
+    .CALL [SETZ ? SIXBIT /END/ ? SETZ CH]
+
+The other end's next read comes back with nothing, as at the end of a
+file (`.INW` does not skip, `.IN` skips with its count left), and after
+that the channel is as it was.  It is the empty write of Plan 9 and
+the control-D of a terminal, and like them it can be said again: a
+shell passes the end of the typing to the program it runs and goes on
+reading afterwards.
+
+### Arguments
+
+`.CALL ARG` gives a core its arguments.  For the first core they are
+the host's.  A core that starts others can give them theirs:
+`.CALL [SETZ ? SIXBIT /ARGS/ ? SETZ PTR]` takes a line of words for
+the cores made from then on, and `.CALL SHIFT` passes on its own
+without the first n.
+
+### Smaller cores
+
+`.SPAWN ac,n` makes a core of n words, in pages of 1000; `.SPAWN ac,`
+a whole moby as before.  The words beyond are not there: a reference
+to them ends the core, with a word on the terminal saying where, or
+stops it under DDT.  The host only ever spends real memory on what a
+core has touched, so this is not about saving any; it is a limit a
+program can rely on, and it gives a core a size to be seen at
+(`:image` in DDT shows a smaller core as a lower picture).
+
 ### Pictures
 
 Two things can be on the screen (`screen.c`), and neither is a channel

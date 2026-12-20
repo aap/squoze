@@ -33,6 +33,43 @@ in the public domain: three words a character, thirteen bytes of six
 bits, each a line of six points.  `rchar` and `rtext` beside it draw
 with it.
 
+## A terminal
+
+    raster/term garden 7      # any program, its typing and typeout on the raster
+    raster/term hakmem/hakmem
+
+`term` is a core that has the raster and the keys.  It starts the
+program in a core of its own, whose only channel comes back to it:
+what the program writes is drawn, and what is typed is sent to it a
+line at a time when it asks.  The program knows nothing of this; the
+garden and HAKMEM run in it as they are, with their arguments.
+
+Three things it needed, all of general use:
+
+- a core can wait for the moment a channel can be written (an entry of
+  `.WAIT`'s list with the sign bit), so the terminal never stands
+  waiting for a program that is busy writing to it;
+- `.CALL SHIFT` gives the cores made from then on the rest of the
+  arguments as their own;
+- scrolling is one `BLT`.
+
+Control-D at the beginning of a line says that the typing is over,
+for now (`.CALL END`, see `doc/channels.md`): `wc` in the terminal
+counts until then.  The terminal is one size, 1024 by 768, and gives
+whole lines only.
+
+With the shell it is a place to work:
+
+    raster/term sh
+    @garden 7
+    @b/prog/wc     (needs building: cd b && ./bcc prog/wc.b)
+    @exit
+
+`sh` (`b/prog/sh.b`) gives every line a core of its own with the line
+as its arguments, and stands between it and the typing as the terminal
+stands between the shell and the keys.  It is the same outside the
+terminal: `./sh`.
+
 ## Colour, and the core image
 
 A depth as a fourth argument chooses what a word is:
