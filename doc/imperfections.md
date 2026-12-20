@@ -93,6 +93,16 @@ found twice.  When one is mended, take it out.
   -2^35,,-2^35 by zero.  Floating point follows SIMH where SIMH and
   the logic disagree.
 
+## MIDAS and DDT
+
+- The garden's MIDAS is built on ITS; it cannot yet make itself here,
+  for want of a STINK.
+- The bare machine's teletype (device 120) is the least that DDT
+  needs: a flag for a key, nothing for the paper tape or interrupts.
+  DDT throws away a key that is already waiting when it starts.
+- The original DDT lives in the core it looks at, and nothing puts it
+  there beside a program yet.
+
 ## META II and VALGOL
 
 - VALGOL II does not notice a variable that was never given a value,
