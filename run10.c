@@ -238,6 +238,7 @@ static double now;
 static double wallbase;		/* the host's clock when now was 0 */
 static double lastpace;
 int realtime = 1;		/* -f: do not hold simulated time to the host's */
+static int authentic;		/* -a: with a display, time is counted as in 1970 */
 static double timelimit;	/* -T: stop after this much of it */
 static Core *dpcore;		/* the core that has the display */
 static double wall(void);
@@ -283,7 +284,7 @@ wall(void)
 static double
 clocknow(void)
 {
-	if(dpcore == NULL)
+	if(dpcore == NULL || !authentic)
 		now = wall() - wallbase;
 	return now;
 }
@@ -1281,7 +1282,7 @@ slice(Core *c, int n)
 		ninst++;
 		done++;
 		exec(inst);
-		if(c == dpcore) {	/* the display keeps step with its program */
+		if(c == dpcore && authentic) {	/* the display keeps step with its program */
 			now += 2.5;
 			lds1_run_until(now);
 		}
@@ -1312,12 +1313,18 @@ elapse(int most, int ndp)
 {
 	int i;
 
-	if(dpcore) {
+	if(dpcore && authentic) {
 		if(most > ndp)
 			now += (most - ndp) * 2.5;
 		lds1_run_until(now);
 		if(now - lastpace > 5000)
 			pace();
+	} else if(dpcore) {
+		/* the garden's own pace: the cores as fast as they go, the
+		 * display given the time that has really passed */
+		clocknow();
+		lds1_run_until(now);
+		screentick();
 	} else {
 		clocknow();
 		screentick();
@@ -1351,7 +1358,7 @@ idle(void)
 	dp = dpcore && lds1_running();
 	if(n == 0 && first == 0 && !dp)
 		return 0;
-	if(dpcore) {
+	if(dpcore && authentic) {
 		/* a millisecond of the display's time, or up to the first waker */
 		step = 1000;
 		if(first && first - now < step)
@@ -1367,8 +1374,12 @@ idle(void)
 		ms = first ? (first > now ? (int)((first - now)/1000) + 1 : 0) : -1;
 		if(rascore && (ms < 0 || ms > 16))
 			ms = 16;	/* the screen is to be looked after meanwhile */
+		if(dpcore && (ms < 0 || ms > 4))
+			ms = 4;		/* and the display goes on drawing */
 		poll(p, n, ms);
 		clocknow();
+		if(dpcore)
+			lds1_run_until(now);
 		screentick();
 	}
 	for(i = 0; i < ncores; i++)
@@ -2354,6 +2365,7 @@ main(int argc, char *argv[])
 	initcores();
 	wallbase = wall();
 	lds1_powerup();
+	lds1_speed(32);		/* until -a says otherwise */
 
 	/* run10 -d prog, or called by the name ddt: the debugger */
 	p = strrchr(argv[0], '/');
@@ -2368,6 +2380,7 @@ main(int argc, char *argv[])
 		/* the screen, and how time passes */
 		else if(strcmp(argv[1], "-L") == 0) lds1_trace(1);
 		else if(strcmp(argv[1], "-f") == 0) realtime = 0;
+		else if(strcmp(argv[1], "-a") == 0) authentic = 1;
 		else if(strcmp(argv[1], "-T") == 0 && argc > 2) { timelimit = atof(argv[2]) * 1e6; argc--; argv++; }
 		else if(strcmp(argv[1], "-n") == 0) { noscreen = 1; screen_none(); }
 		else if(strcmp(argv[1], "-i") == 0) wantimage = 1;
@@ -2384,7 +2397,8 @@ main(int argc, char *argv[])
 				"       for a program with a picture:\n"
 				"       -n  no screen, say at the end what was drawn\n"
 				"       -i  the core as a picture: 1024 by 1024, four points of colour to a word\n"
-				"       -f  as fast as it goes   -T seconds  stop then   -L  trace the display\n"
+				"       -a  as in 1970: 2.5 microseconds an instruction, the display at its own speed\n"
+				"       -f  with -a, not held to the clock   -T seconds  stop then   -L  trace the display\n"
 				"       run10 -d [prog [args]]	DDT; also as ddt\n"
 				"       run10 -T <vectors\n");
 		return 2;
@@ -2406,6 +2420,8 @@ main(int argc, char *argv[])
 		return 0;
 	}
 	pc = start;
+	if(authentic)
+		lds1_speed(1);
 	if(wantimage)
 		showcore(cores[0]);
 	start = runcores();

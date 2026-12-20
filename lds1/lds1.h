@@ -19,6 +19,7 @@ void lds1_datao(W word);
 
 /* the display processor's own clock: run until the LDS-1 time (us) reaches t */
 void lds1_run_until(double t);
+void lds1_speed(double k);	/* 1: as it was; more: that many times quicker */
 int lds1_running(void);		/* fetching instructions, not stopped */
 double lds1_time(void);
 

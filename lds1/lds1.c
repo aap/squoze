@@ -899,11 +899,18 @@ static void step(void)
 	execute(inst, a);
 }
 
+/* how many times faster than the real one everything in the display
+ * goes: 1 for the display as it was */
+static double speed = 1;
+void lds1_speed(double k) { speed = k > 0 ? k : 1; }
+
 void lds1_run_until(double t)
 {
 	while (L.t < t) {
+		double t0 = L.t;
 		if (stoppedp()) { L.t = t; break; }
 		step();
+		L.t = t0 + (L.t - t0) / speed;	/* the garden's display is quicker than 1969's */
 		if (L.grace) L.grace = 0;
 		else {
 			if (R(SR) & SRBIT(C_STOPF)) L.progstop = 1;
