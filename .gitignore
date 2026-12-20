@@ -1,5 +1,5 @@
 run10
-garden
+/garden
 lambda/lambda
 hakmem/hakmem
 cores/cores
@@ -36,3 +36,5 @@ meta/determinant.s
 /uddt
 hack/hack
 lds1/page
+midas/test.bin
+midas/its/out/

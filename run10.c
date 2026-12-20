@@ -575,6 +575,7 @@ transfer(Core *wc, Core *rc)
  */
 static struct termios ttycooked;
 static int ttyraw, ttysaved;
+static int ttyasked;	/* a program has used the bare machine's teletype */
 
 static void
 ttyback(void)
@@ -2231,6 +2232,67 @@ again:
 			}
 			return;
 		}
+		/* Device 120 is the teletype of the bare machine, for the
+		 * programs that were written for one (DDT): what a core reads
+		 * and types, by the instructions that asked the hardware.  A
+		 * program that stands waiting for a key, CONSO TTY,40 and a
+		 * jump back, is made to wait as a call would. */
+		if(!testmode && (inst>>24 & 0774) == 0120) {
+			Fd *f = &cur->fd[0];
+			int ready = f->type == FD_HOST ? hostready(f->host) :
+				f->type == FD_CHAN ? chanready(f->end) : 0;
+			W st = 010 | (ready ? 040 : 0), save;
+			int r;
+			if(!ttyasked) {
+				ttyasked = 1;
+				ttyask(1, 021);		/* keys as they come */
+			}
+			calling();
+			switch(inst>>23 & 7) {
+			case 1:		/* DATAI */
+				/* what is in the teletype's buffer: with no key
+				 * there, nothing, and no waiting.  DDT reads so
+				 * when it starts, to be rid of a leftover. */
+				if(!ready) {
+					mem[ea] = 0;
+					break;
+				}
+				r = chanio('r', 0, ea, ea, M_WORD);
+				if(r == 0) waitcall();
+				else if(r != 1) { stopped = 1; exited = 1; }	/* no more typing */
+				else if(mem[ea] == 012 && f->type == FD_HOST && !ttyraw)
+					mem[ea] = 015;	/* a line's end from a file */
+				break;
+			case 3:		/* DATAO */
+				save = mem[ea];
+				mem[ea] &= 0177;
+				if(chanio('w', 1, ea, ea, M_WORD) == 0) waitcall();
+				mem[ea] = save;
+				break;
+			case 5: mem[ea] = st; break;				/* CONI */
+			case 6: if((st & ea) == 0) pc = (pc+1) & RT; break;	/* CONSZ */
+			case 7:							/* CONSO */
+				if(st & ea)
+					pc = (pc+1) & RT;
+				else if(ea & 040) {
+					if(f->type == FD_HOST && cur->nwhost < NFD)
+						cur->whost[cur->nwhost++] = f->host;
+					cur->wdir = 'a';
+					waitcall();
+				}
+				break;
+			}
+			return;
+		}
+		/* the processor and its interrupts (devices 0 and 4): a
+		 * program may set them as it likes, there are none */
+		if(!testmode && (inst>>24 & 0770) == 0) {
+			switch(inst>>23 & 7) {
+			case 5: mem[ea] = 0; break;
+			case 6: pc = (pc+1) & RT; break;
+			}
+			return;
+		}
 		die("I/O instruction in user mode", inst);
 		return;
 	}
@@ -2323,6 +2385,156 @@ vectest(FILE *f)
 }
 
 /* returns the start address, -1 if there is none */
+/*
+ * A program as ITS keeps it and as it comes from there: the file in
+ * the "evacuate" form that carries 36-bit words in octets (the nts
+ * tools' and its-build's), the words in SBLK format as MIDAS and STINK
+ * write them.  That is, perhaps, a loader, which ends with JRST 1;
+ * blocks of -count,,address, the words, and a checksum; a word that
+ * is not negative, the instruction to start with; and the symbols.
+ */
+static size_t
+evacuate(const unsigned char *b, size_t n, W *out, size_t max)
+{
+	size_t i = 0, nw = 0;
+	int eof = 0, have = 0, bits, o, k, ns, seq[2];
+	W w, left = 0;
+
+	while(!eof && nw < max) {
+		w = 0;
+		bits = 0;
+		if(have) { w = left; bits = 7; have = 0; }
+		while(bits < 36) {
+			if(i < n)
+				o = b[i++];
+			else {
+				o = -1;
+				eof = 1;
+				if(bits == 0)
+					return nw;
+			}
+			ns = 0;
+			if(o == 012) { seq[0] = 015; seq[1] = 012; ns = 2; }
+			else if(o == 015) { seq[0] = 012; ns = 1; }
+			else if(o <= 0176) { seq[0] = o & 0177; ns = 1; }
+			else if(o == 0177) { seq[0] = 0177; seq[1] = 7; ns = 2; }
+			else if(o == 0207) { seq[0] = 0177; seq[1] = 0177; ns = 2; }
+			else if(o == 0212) { seq[0] = 0177; seq[1] = 015; ns = 2; }
+			else if(o == 0215) { seq[0] = 0177; seq[1] = 012; ns = 2; }
+			else if(o <= 0355) { seq[0] = 0177; seq[1] = o - 0200; ns = 2; }
+			else if(o == 0356) { seq[0] = 015; ns = 1; }
+			else if(o == 0357) { seq[0] = 0177; ns = 1; }
+			else {
+				if(bits)
+					return 0;	/* not such a file */
+				w = o & 017;
+				for(k = 0; k < 4; k++)
+					w = w<<8 | (i+k < n ? b[i+k] : 0);
+				i += 4;
+				bits = 36;
+			}
+			for(k = 0; k < ns; k++) {
+				w = w<<7 | seq[k];
+				bits += 7;
+			}
+			if(bits == 35) {
+				w <<= 1;
+				bits++;
+			} else if(bits == 42) {
+				left = w & 0177;
+				have = 1;
+				w = (w>>7)<<1;
+			}
+		}
+		out[nw++] = w & FW;
+	}
+	return nw;
+}
+
+/* a name of six characters as MIDAS packs it */
+static void
+unsquoze(W w, char *s)
+{
+	static const char tab[] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.$%";
+	char t[7];
+	int i;
+
+	w &= 037777777777;
+	for(i = 5; i >= 0; i--) {
+		t[i] = tab[w % 050];
+		w /= 050;
+	}
+	t[6] = 0;
+	for(i = 5; i >= 0 && t[i] == ' '; i--)
+		t[i] = 0;
+	for(i = 0; t[i] == ' '; i++);
+	strcpy(s, t + i);
+}
+
+/* -1: not such a file.  With syms, the symbols are written there as
+ * DDT reads them, and nothing is loaded. */
+static int
+loadsblk(FILE *f, FILE *syms)
+{
+	static unsigned char buf[4<<20];
+	static W w[01000000];
+	size_t n, nw, i, k, cnt;
+	uint32_t a;
+	W sum;
+	int start;
+	char name[8];
+
+	n = fread(buf, 1, sizeof buf, f);
+	/* or the words written out, twelve octal digits to a line, as the
+	 * garden's MIDAS does it (midas/gio.midas) */
+	for(k = 0; k < 12 && k < n && buf[k] >= '0' && buf[k] <= '7'; k++);
+	if(k == 12 && n > 12 && buf[12] == '\n') {
+		nw = 0;
+		for(i = 0; i + 12 < n && nw < 01000000; i += 13) {
+			W x = 0;
+			for(k = 0; k < 12; k++)
+				x = x<<3 | (buf[i+k] - '0');
+			w[nw++] = x;
+		}
+	} else
+		nw = evacuate(buf, n, w, 01000000);
+	i = 0;
+	for(k = 0; k < nw && k < 400; k++)
+		if(w[k] == 0254000000001) {	/* JRST 1: the loader is over */
+			i = k + 1;
+			break;
+		}
+	if(i >= nw || !(w[i] & SGN))
+		return -1;
+	/* the first block's checksum says whether we have understood */
+	for(start = -1; i < nw && (w[i] & SGN); i += cnt + 2) {
+		cnt = 01000000 - (w[i]>>18);
+		a = w[i] & RT;
+		if(i + cnt + 1 >= nw)
+			return -1;
+		sum = 0;
+		for(k = i; k <= i + cnt; k++)
+			sum = ((sum<<1 | sum>>35) + w[k]) & FW;
+		if(sum != w[i + cnt + 1])
+			return -1;
+		if(syms == NULL)
+			for(k = 0; k < cnt; k++)
+				mem[(a + k) & RT] = w[i + 1 + k];
+	}
+	if(i < nw)
+		start = w[i++] & RT;
+	/* the symbols: a block for address 0, names and values in pairs */
+	if(syms && i < nw && (w[i] & SGN)) {
+		cnt = 01000000 - (w[i]>>18);
+		for(k = 0; k + 1 < cnt && i + 2 + k < nw; k += 2) {
+			unsquoze(w[i + 1 + k], name);
+			if(name[0] && (w[i + 1 + k]>>32) != 0)	/* no flags: a program's name */
+				fprintf(syms, " 10 %s %llo\n", name, (unsigned long long)(w[i + 2 + k] & RT));
+		}
+	}
+	return start;
+}
+
 int
 loadfile(const char *path)
 {
@@ -2346,7 +2558,12 @@ loadfile(const char *path)
 	else {
 		c = getc(f);
 		ungetc(c, f);
-		start = c == 'd' ? loadoct(f) : loadsav(f);
+		if(c == 'd')
+			start = loadoct(f);
+		else if((start = loadsblk(f, NULL)) < 0) {	/* from ITS; or else ours */
+			rewind(f);
+			start = loadsav(f);
+		}
 	}
 	fclose(f);
 	return start;
@@ -2383,6 +2600,12 @@ main(int argc, char *argv[])
 		else if(strcmp(argv[1], "-a") == 0) authentic = 1;
 		else if(strcmp(argv[1], "-T") == 0 && argc > 2) { timelimit = atof(argv[2]) * 1e6; argc--; argv++; }
 		else if(strcmp(argv[1], "-n") == 0) { noscreen = 1; screen_none(); }
+		else if(strcmp(argv[1], "-Y") == 0 && argc > 2) {
+			/* the symbols of a program from ITS, as DDT wants them */
+			FILE *f = fopen(argv[2], "rb");
+			if(f == NULL) { perror(argv[2]); return 1; }
+			return loadsblk(f, stdout) < 0;
+		}
 		else if(strcmp(argv[1], "-i") == 0) wantimage = 1;
 		else if(strcmp(argv[1], "-D") == 0) dump = 1;
 		else if(strcmp(argv[1], "-T") == 0) {

@@ -76,6 +76,7 @@ test: all
 	./run10 hakmem/hakmem | cmp - hakmem/hakmem.out && echo hakmem ok
 	./run10 cores/cores 2>&1 | cmp - cores/cores.out && echo cores ok
 	./run10 uddt bench < b/prog/uddt.in 2>&1 | cmp - b/prog/uddt.out && echo uddt ok
+	midas/midas midas/test.mid midas/test.bin >/dev/null && cmp midas/test.bin midas/test.out && ./run10 -D midas/test.bin 2>/dev/null | grep -q '^102 254000000100' && echo midas ok
 	@./run10 -n -a -f -T 1 lds1/page 2>&1 | awk '/of text/ { s = $$5 } /refreshes/ { if(s == 79 && $$3 > 30000) print "page ok"; else { print "page FAILED:", s, $$0; exit 1 } }'
 	(./run10 hack/hack hack/pdp6.hack < hack/test.in; ./run10 hack/hack hack/latin.hack < hack/latin.in) | cmp - hack/test.out && echo hack ok
 	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
