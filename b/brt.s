@@ -14,6 +14,7 @@ s1==6
 s2==7
 s3==10	; for the calls
 
+go:
 b.start:
 	MOVE p,pdlxp
 	MOVE dp,pdlp
@@ -312,4 +313,4 @@ pdlp:	IOWD 20000,pdl
 pdlx:	BLOCK 1000
 pdl:	BLOCK 20000
 
-	END b.start
+	END go

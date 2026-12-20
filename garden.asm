@@ -25,7 +25,7 @@ P==17
 W==100		; 64 columns
 H==24		; 20 rows
 
-START:	MOVE P,[IOWD 40,STACK]
+GO:	MOVE P,[IOWD 40,STACK]
 
 	; the seed is the first argument, or the time
 	.CALL [	SETZ
@@ -244,4 +244,4 @@ H2:	ASCIZ /
 LINE:	BLOCK 40
 STACK:	BLOCK 40
 
-END START
+END GO

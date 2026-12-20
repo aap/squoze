@@ -369,7 +369,7 @@ FRESH1:	MOVE A,T1
 
 ; ---- without DDT: every cell in turn
 
-START:	MOVE P,[IOWD 100,STACK]
+GO:	MOVE P,[IOWD 100,STACK]
 	MOVE T2,[POINT 7,NNAME]
 	PUSHJ P,PSTR
 	MOVEI T3,ST0
@@ -781,4 +781,4 @@ has the channel, so
                  does not skip, its channel being gone.
 ~
 
-	END START
+	END GO

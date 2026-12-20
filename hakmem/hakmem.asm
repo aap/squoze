@@ -332,7 +332,7 @@ DONE1:	JRST 4,@CELL
 
 ; ---- without DDT: check everything
 
-START:	MOVE P,[IOWD 100,STACK]
+GO:	MOVE P,[IOWD 100,STACK]
 	MOVE T2,[POINT 7,MHEAD]
 	PUSHJ P,PSTR
 
@@ -820,7 +820,7 @@ Change the accumulators and $P again as often as you like.
   munch  munching squares                          Jackson Wright, Cohen
   circ   the circle algorithm                      Minsky
 
-  start$G  checks every one of them against the slow way.
+  go$G     checks every one of them against the slow way.
 \
 
 TLIK:	ASCIZ \
@@ -1060,4 +1060,4 @@ EPSILON is 2 to the minus eps/ (4 to begin with).
 STACK:	BLOCK 100
 SCREEN:	BLOCK 4000
 
-	END START
+	END GO
