@@ -36,6 +36,7 @@ with it.
 ## A terminal
 
     raster/term garden 7      # any program, its typing and typeout on the raster
+    SQUOZE_ZOOM=3 raster/term 640 360 sh    # a small terminal, shown large
     raster/term hakmem/hakmem
 
 `term` is a core that has the raster and the keys.  It starts the
@@ -55,8 +56,8 @@ Three things it needed, all of general use:
 
 Control-D at the beginning of a line says that the typing is over,
 for now (`.CALL END`, see `doc/channels.md`): `wc` in the terminal
-counts until then.  The terminal is one size, 1024 by 768, and gives
-whole lines only.
+counts until then.  The terminal is 1024 by 768 unless a width and a
+height come before the program's name, and gives whole lines only.
 
 With the shell it is a place to work:
 
@@ -101,9 +102,13 @@ takes the whole console where there is neither:
 
     SDL_VIDEODRIVER=kmsdrm raster/type 1920 1080
 
-A point of a picture is a point of the screen, never stretched; where
-the screen is larger the picture is in the middle with a line around
-it.
+A point of a picture is a whole number of points of the screen each
+way, so it stays square and sharp: one, in a window, and on a console
+as many as fit.  `SQUOZE_ZOOM=3` says how many, and control-alt with
+page up and page down changes it while it runs.  Where the screen is
+larger the picture is in the middle with a line around it; where the
+picture is larger it moves under the pointer, so that all of it can
+be reached: that is the way to read a core image closely.
 
 Leaving: closing the window, control-alt-backspace, escape (held down,
 if a program reads the keys), or a signal.  On a console the terminal

@@ -1,6 +1,6 @@
 /* A terminal in a raster, for programs that know nothing of rasters.
 
-	term prog [arguments]
+	term [width height] prog [arguments]
 
 The program is started in a core of its own whose only channel comes
 here: what it writes is drawn, and what is typed goes to it, a line
@@ -10,11 +10,20 @@ started by itself. */
 
 W 1024;
 H 768;
-fb[24576];	/* 32 words a line, 768 lines */
+fb[24576];	/* enough for 1024 by 768, which it is if nothing is said */
+wd; ht; wl;
 v[4];
 tline[200];	/* the line being typed, and after it those not yet read */
 nline; sent; typed;
 cx; cy;
+
+num(s) {
+	auto n, i, c;
+	n = i = 0;
+	while((c = char(s, i++)) >= '0' && c <= '9')
+		n = n*10 + c - '0';
+	return(n);
+}
 
 cursor() {
 	extrn cx, cy;
@@ -23,24 +32,24 @@ cursor() {
 
 /* the picture moves up a line: one BLT, and the last line cleared */
 scroll() {
-	extrn fb;
+	extrn fb, ht, wl;
 	auto p, e;
-	xct(0251040000000 + fb + 32*(768 - 13) - 1, ((fb + 32*13) << 18) | fb);
-	p = fb + 32*(768 - 13);
-	e = fb + 32*768;
+	xct(0251040000000 + fb + wl*(ht - 13) - 1, ((fb + wl*13) << 18) | fb);
+	p = fb + wl*(ht - 13);
+	e = fb + wl*ht;
 	while(p < e) *p++ = 0;
 }
 
 newline() {
-	extrn cx, cy;
+	extrn cx, cy, ht;
 	cx = 6;
-	if(cy + 26 > 768) scroll();
+	if(cy + 26 > ht) scroll();
 	else cy = cy + 13;
 }
 
 /* a character on the screen, from the program or from the keys */
 show(c) {
-	extrn cx, cy;
+	extrn cx, cy, wd;
 	if(c == '*n') newline();
 	else if(c == 015) cx = 6;
 	else if(c == 011) cx = cx + 48 - (cx - 6)%48;
@@ -53,23 +62,32 @@ show(c) {
 		rchar(cx, cy, c, 1);
 		cx = cx + 6;
 	}
-	if(cx + 6 > 1024) newline();
+	if(cx + 6 > wd) newline();
 }
 
 main() {
-	extrn argv, fb, v, tline, nline, sent, typed, cx, cy;
-	auto kbd, ch, c, n, live;
+	extrn argv, fb, v, tline, nline, sent, typed, cx, cy, wd, ht, wl;
+	auto kbd, ch, c, n, live, a;
 
-	if(argv[0] < 2) {
-		printf("term prog [arguments]*n");
+	wd = 1024; ht = 768;
+	a = 2;		/* where the program's name is */
+	c = char(argv[2], 0);
+	if(argv[0] >= 4 && c >= '0' && c <= '9') {
+		wd = num(argv[2]);
+		ht = num(argv[3]);
+		a = 4;
+	}
+	if(argv[0] < a || wd < 64 || wd > 1024 || ht < 39 || ht > 768) {
+		printf("term [width height] prog [arguments]*n   at most 1024 by 768*n");
 		return;
 	}
-	rasinit(fb, 1024, 768);
+	wl = (wd + 31)/32;
+	rasinit(fb, wd, ht);
 	kbd = open("KBD:", 0);
-	shift(1);
+	shift(a - 1);
 	ch = spawn();
-	if(boot(ch, argv[2]) < 0) {
-		printf("term: no %s*n", argv[2]);
+	if(boot(ch, argv[a]) < 0) {
+		printf("term: no %s*n", argv[a]);
 		return;
 	}
 	cx = 6; cy = 0;

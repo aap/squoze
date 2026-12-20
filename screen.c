@@ -25,6 +25,8 @@ static const uint64_t *ras;
 static int rasw, rash, rasd;
 static double lastshow;
 static int mousex, mousey, mouseb;	/* in points of the picture */
+static int zoom;		/* how many points of the screen a point of the raster is, each way */
+static int fullscreen;
 static int keyfd[2] = { -1, -1 };
 static int ptrfd[2] = { -1, -1 };
 
@@ -175,12 +177,17 @@ scropen(void)
 		failed = 1;
 		return 0;
 	}
-	w = ras ? rasw : 768;
-	h = ras ? rash : 768;
+	/* A raster can be shown larger, by whole numbers so that its
+	 * points stay square and sharp: SQUOZE_ZOOM=n, and control-alt
+	 * with page up and page down.  With nothing said it is 1 in a
+	 * window, and on a console as large as fits. */
+	zoom = getenv("SQUOZE_ZOOM") ? atoi(getenv("SQUOZE_ZOOM")) : 0;
+	fullscreen = strcmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0;
+	w = ras ? rasw * (zoom > 0 ? zoom : 1) : 768;
+	h = ras ? rash * (zoom > 0 ? zoom : 1) : 768;
 	atexit(leave);
 	win = SDL_CreateWindow("squoze", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-		w, h, strcmp(SDL_GetCurrentVideoDriver(), "KMSDRM") == 0 ?
-			SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_RESIZABLE);
+		w, h, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_RESIZABLE);
 	if(win)
 		ren = SDL_CreateRenderer(win, -1, 0);
 	if(ren == NULL) {
@@ -208,10 +215,24 @@ place(void)
 	int w, h;
 
 	SDL_GetRendererOutputSize(ren, &w, &h);
-	r.w = ras ? rasw : VSIZE;
-	r.h = ras ? rash : VSIZE;
-	r.x = (w - r.w)/2;
-	r.y = (h - r.h)/2;
+	if(!ras) {
+		r.w = r.h = VSIZE;
+		r.x = (w - r.w)/2;
+		r.y = (h - r.h)/2;
+		return r;
+	}
+	if(zoom <= 0) {		/* nothing was said */
+		zoom = 1;
+		if(fullscreen)
+			while((zoom+1)*rasw <= w && (zoom+1)*rash <= h)
+				zoom++;
+	}
+	r.w = rasw*zoom;
+	r.h = rash*zoom;
+	/* in the middle; or, when it is larger than the screen, moved
+	 * by the pointer so that all of it can be reached */
+	r.x = r.w <= w ? (w - r.w)/2 : -(int)((long)(ptrx < 0 ? 0 : ptrx)*(r.w - w)/(w > 1 ? w - 1 : 1));
+	r.y = r.h <= h ? (h - r.h)/2 : -(int)((long)(ptry < 0 ? 0 : ptry)*(r.h - h)/(h > 1 ? h - 1 : 1));
 	return r;
 }
 
@@ -250,6 +271,14 @@ input(void)
 			k = e.key.keysym.sym;
 			if(k == SDLK_BACKSPACE && (e.key.keysym.mod & KMOD_CTRL) && (e.key.keysym.mod & KMOD_ALT))
 				quit = 1;
+			else if((k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) && (e.key.keysym.mod & KMOD_CTRL) && (e.key.keysym.mod & KMOD_ALT)) {
+				if(zoom < 1) zoom = 1;
+				zoom += k == SDLK_PAGEUP ? 1 : -1;
+				if(zoom < 1) zoom = 1;
+				if(zoom > 16) zoom = 16;
+				if(ras && !fullscreen)	/* the window as large as the picture, if the screen has room */
+					SDL_SetWindowSize(win, rasw*zoom, rash*zoom);
+			}
 			else if(k == SDLK_ESCAPE && (keyfd[1] < 0 || e.key.repeat))
 				quit = 1;	/* nobody reads the keys, or it is held down */
 			else if(k == SDLK_RETURN || k == SDLK_KP_ENTER) key('\n');
@@ -272,13 +301,16 @@ input(void)
 	b = SDL_GetMouseState(&x, &y);
 	ptrx = x;
 	ptry = y;
+	if(ptrx < 0) ptrx = 0;
+	if(ptry < 0) ptry = 0;
 	r = place();
-	mousex = x - r.x;
-	mousey = y - r.y;
+	k = ras ? zoom : 1;
+	mousex = (x - r.x)/k;
+	mousey = (y - r.y)/k;
 	if(mousex < 0) mousex = 0;
 	if(mousey < 0) mousey = 0;
-	if(mousex >= r.w) mousex = r.w - 1;
-	if(mousey >= r.h) mousey = r.h - 1;
+	if(mousex >= r.w/k) mousex = r.w/k - 1;
+	if(mousey >= r.h/k) mousey = r.h/k - 1;
 	k = (b & SDL_BUTTON_LMASK ? 1 : 0) | (b & SDL_BUTTON_MMASK ? 2 : 0) | (b & SDL_BUTTON_RMASK ? 4 : 0);
 	/* an event when a button goes down or up, and while one is down
 	 * when the pointer moves: the buttons, then x and y, six bits at
