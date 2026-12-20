@@ -269,8 +269,7 @@ where() {
 	paddr(dot);
 	printf(">>");
 	pval(dot);
-	putchar('*n');
-	opn = 0;
+	opn = 1;	/* it stays open, and on its line, as in DDT */
 }
 
 /* if it stands on one of our stops: the real instruction, once */
@@ -440,7 +439,7 @@ main() {
 				opn = 1;
 				pval(dot);
 			} else if(c == '=') {
-				printf("=%o,,%o*n", a>>18 & 0777777, a & 0777777);
+				printf("=%o,,%o   ", a>>18 & 0777777, a & 0777777);
 			} else if(c == '*n' || c == '^' || c == 015) {
 				if(has && opn) cdepo(ch, dot, a);
 				putchar('*n');

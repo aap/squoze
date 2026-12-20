@@ -1,15 +1,12 @@
 GO/   201040,,1   
 GO+1/   200100,,561   (WORDS+451)   
 NEXT/   134140,,2   
-GO=0,,100
-NEXT$B
+GO=0,,100   NEXT$B
 $G
 
-NEXT>>   134140,,2   
-.+1/   322140,,107   (DONE)   
+NEXT>>   134140,,2   .+1/   322140,,107   (DONE)   
 
-NEXT+1>>   322140,,107   (DONE)   
-$B
+NEXT+1>>   322140,,107   (DONE)   $B
 $P
 
     Is it enjoyable?  As far as I can tell, yes.  I cannot be sure
