@@ -61,11 +61,48 @@ was written for a bare machine and talks to its teletype with I/O
 instructions, so run10 has that teletype now: device 120, joined to
 what the core reads and types.
 
+## STINK
+
+A program in several files, or one that does not say where it goes, is
+assembled into relocatable files (`RELOCATABLE` or `1PASS` after the
+title), and the linking loader STINK makes one program of them.  The
+original is a program for ITS or the bare machine and loads into its
+own memory; `stink.b` is the garden's, written again in B:
+
+    midas/midas one.mid one.rel
+    midas/midas two.mid two.rel
+    midas/stink onetwo.bin one.rel two.rel
+    run10 onetwo.bin
+
+The programs go one behind the other from 100; a name marked `"` in
+one is known in the others.  What the files hold is written down in
+`stink-format.md`, from STINK 107 and MIDAS X50, with the lines of
+both.  It was checked against the real one: the garden's MIDAS, linked
+here, is word for word what STINK on ITS made of it, but for two words
+(location 20, which the time-sharing STINK fills in when it dumps, and
+a literal with `.SPICL` in it, a name MIDAS 73 knows and X50 does
+not; it sits in an instruction that does nothing).
+
+So MIDAS is made here now, with no ITS:
+
+    make midas/midas.new
+
+assembles `gio.midas` and MIDAS X50 (from `~/src/nts`, or `NTS=`) with
+the garden's MIDAS, links them, and has the new one do the same again
+to see that the same files come out.  `midas.garden`, from ITS, stays
+as the seed.
+
+The names go along for DDT, behind the program as ITS writes them:
+each program's own, what all of them know, and the programs' names.
+`run10 -Y onetwo.bin` lists them.  For the garden's MIDAS they are the
+ones STINK on ITS wrote, but for some twenty either way.
+
+Not done in `stink.b`, because nothing here asked for it: libraries,
+common, and of `.LOP` only the four operations MIDAS uses.  Its tables
+are of a fixed size, and all of them must fit the core it runs in.
+
 ## Not yet
 
-- MIDAS's own output here is relocatable and wants STINK to make a
-  program of it; STINK assembles, but is an ITS program and does not
-  run here.  So the garden's MIDAS still comes from ITS.
 - DDT is alone in its core.  Putting it beside a program, with the
   program's symbols in its table, is the next thing.
 - What it writes begins with a loader for paper tape (38 words that

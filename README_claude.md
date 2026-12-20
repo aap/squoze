@@ -34,7 +34,7 @@ built by PDP-10 programs that `run10` runs.
 | `uddt` | DDT as a program in the garden (`b/prog/uddt.b`): `./uddt sh`, then `run$B`, `$G` |
 | `doc/imperfections.md` | what is known to be missing, wrong or awkward |
 | `hack/` | DDT's table of instruction names by itself, working both ways; four Latin verbs written in it; and both again in MIDAS with DDT's own macros, as documents for DDT (`hack/latin`, `hack/pdp6`) |
-| `midas/` | MIDAS, the MIT assembler: X50 with input and output of our own, assembled on ITS over the ARPANET (`midas/midas prog.mid prog.bin`) |
+| `midas/` | MIDAS, the MIT assembler: X50 with input and output of our own, first assembled on ITS over the ARPANET (`midas/midas prog.mid prog.bin`); and STINK, its linking loader, done again in B, with which MIDAS is made here (`make midas/midas.new`) |
 | `meta/` | META II, the compiler of compilers, compiled by itself, its orders being PDP-10 instructions; VALGOL I from the same paper; a compiler from lambda notation to bits |
 | `bench.asm` | a place to sit: `./bench` |
 | `lambda/` | sectorlambda, a binary lambda calculus machine (`echo 1101000 \| lambda/lambda lambda/reverse.blc`) |

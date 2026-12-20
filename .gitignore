@@ -40,4 +40,10 @@ midas/test.bin
 midas/its/out/
 hack/latin
 hack/pdp6
+hack/regam
 hack/*.bin
+midas/stink
+midas/*.rel
+midas/midas.new
+midas/midas.bin
+midas/onetwo.bin
