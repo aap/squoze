@@ -38,6 +38,7 @@ Various:
 * garden.asm, fable's zen-garden
 * interactive HAKMEM
 * [sectorlambda](https://jart.dev/lambda/) for PDP10
+* metaII
 
 # Ideas
 
@@ -97,11 +98,10 @@ idea: implement INTCODE and see how it bootstraps
 
 would be nice to have: PL/I-like language for PDP-10
 
-### metaII
+### metaII ✓
 
-already bootstrapped mentally [metaII](https://github.com/aap/metaII)
-
-TODO: put this in the garden
+Originally bootstrapped mentally [metaII](https://github.com/aap/metaII).
+Runs in the garde, together with Valgol I and II from Schorre's paper.
 
 ### TMG
 
