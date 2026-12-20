@@ -53,16 +53,16 @@ progs:
 		sieve) $(BCC) prog/sift.b && $(BCC) prog/sieve.b;; \
 		chan) $(BCC) prog/chanc.b && $(BCC) prog/chan.b;; \
 		small) $(BCC) prog/sift.b && $(BCC) prog/small.b;; \
-		sh) $(BCC) prog/wc.b && $(BCC) prog/sh.b;; \
+		sh) $(BCC) prog/wc.b && $(BCC) prog/garden.b && $(BCC) prog/sh.b;; \
 		*) $(BCC) prog/$$p.b;; \
 		esac || exit 1; \
 		case $$p in \
 		garden) $(R) prog/$$p 7;; \
 		wc) $(R) prog/$$p < prog/garden.b;; \
-		sh) printf 'prog/wc\none two\nthree\n' | $(R) prog/sh 2>&1;; \
+		sh) printf 'prog/wc\none two\nthree\n' | $(R) prog/sh 2>&1; printf 'prog/garden 7\n' | $(R) prog/sh | sed 's/^@//' | head -27 | cmp - prog/garden.out >/dev/null || echo 'the shell gave the garden the wrong seed';; \
 		*) $(R) prog/$$p 2>&1;; \
 		esac | cmp - prog/$$p.out && echo "$$p ok ($(BCC))" || exit 1; \
-		rm -f prog/$$p prog/$$p.sym prog/sift prog/chanc prog/wc prog/*.sym; \
+		rm -f prog/$$p prog/$$p.sym prog/sift prog/chanc prog/wc prog/garden prog/*.sym; \
 	done
 
 # The compiler and its assembler pass as native code must write what

@@ -20,6 +20,7 @@
 #include <signal.h>
 #include <setjmp.h>
 #include <sys/mman.h>
+#include <termios.h>
 #include <time.h>
 #include "lds1/lds1.h"
 #include "screen.h"
@@ -185,6 +186,7 @@ struct End {
 	End *peer;		/* nil once the other end is gone */
 	int refs;		/* how many descriptors of the core mean it */
 	int mark;		/* it has said that this is the end, for now */
+	int maker;		/* this end is the one that made the core at the other */
 };
 
 typedef struct Fd Fd;
@@ -206,6 +208,8 @@ struct Core {
 	char **kidargv;		/* and those of the cores it makes next */
 	int kidargc;
 	uint32_t size;		/* how many words it has */
+	int held;		/* stopped by another core, or by a .BREAK of its own */
+	int watched;		/* another core has looked into it: it stops where it would have ended */
 	Fd fd[NFD];
 	/* what it waits for: to read ('r') or write ('w') at an end, with the
 	 * call's accumulator, so that the other side can serve itself; or
@@ -562,6 +566,51 @@ transfer(Core *wc, Core *rc)
  * one word at bpa.
  * 1: done.  0: it has to wait, and is set up to.  -1: errno.
  * 2: one word was wanted and the other end is gone. */
+/*
+ * A program asks its terminal for keys as they come, unechoed, by
+ * typing the character 021 at it, and for whole lines again with
+ * 023.  The terminal in the raster (raster/term.b) understands
+ * this; here it is done for the host's terminal.
+ */
+static struct termios ttycooked;
+static int ttyraw, ttysaved;
+
+static void
+ttyback(void)
+{
+	if(ttyraw)
+		tcsetattr(0, TCSANOW, &ttycooked);
+	ttyraw = 0;
+}
+
+static int
+ttyask(int fd, int c)
+{
+	struct termios t;
+
+	if(fd != 1 && fd != 2 || c != 021 && c != 023 || quiet)
+		return 0;
+	if(!isatty(0))
+		return 1;
+	if(!ttysaved) {
+		tcgetattr(0, &ttycooked);
+		atexit(ttyback);
+		ttysaved = 1;
+	}
+	if(c == 023) {
+		ttyback();
+		return 1;
+	}
+	t = ttycooked;
+	t.c_lflag &= ~(ICANON|ECHO);
+	t.c_iflag &= ~(ICRNL|INLCR);
+	t.c_cc[VMIN] = 1;
+	t.c_cc[VTIME] = 0;
+	tcsetattr(0, TCSANOW, &t);
+	ttyraw = 1;
+	return 1;
+}
+
 static int
 chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
 {
@@ -581,6 +630,8 @@ chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
 		if(mode == M_WORD) {
 			if(dir == 'w') {
 				byte = *b;
+				if(ttyask(f->host, byte))
+					return 1;
 				return write(f->host, &byte, 1) == 1 ? 1 : -1;
 			}
 			if(!hostready(f->host)) {
@@ -607,7 +658,7 @@ chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
 			} else {
 				W nb = ibp(*b);
 				byte = ldb(nb);
-				r = write(f->host, &byte, 1);
+				r = ttyask(f->host, byte) ? 1 : write(f->host, &byte, 1);
 				if(r <= 0) break;
 				*b = nb;
 			}
@@ -693,6 +744,7 @@ sysspawn(uint32_t size)
 	e->core = cur;
 	e->peer = e2;
 	e->refs = 1;
+	e->maker = 1;
 	e2->core = k;
 	e2->peer = e;
 	e2->refs = 2;
@@ -739,6 +791,46 @@ sysjoin(W a, W b)
 
 /* The place in a list of n channels at la of the first that can be
  * read without waiting; -2 if the core has to wait, -1 errno. */
+/* A core has stopped itself.  Those at the other ends of its channels
+ * are told the way the end of input is told: their next read there
+ * comes back with nothing, once, and they can ask what happened. */
+static void
+tellholders(Core *c)
+{
+	int i;
+
+	for(i = 0; i < NFD; i++)
+		if(c->fd[i].type == FD_CHAN && c->fd[i].end->peer) {
+			c->fd[i].end->mark = 1;
+			wake(c->fd[i].end->peer->core);
+		}
+}
+
+/* The core we may look into: one that we made, by the channel we
+ * got when we made it.  A core cannot look into its maker, nor into
+ * a core it was only joined to.  Nil if this is not such a channel. */
+static Core*
+peercore(W ch)
+{
+	Fd *f;
+
+	if(ch >= NFD || (f = &cur->fd[ch])->type != FD_CHAN || f->end->peer == NULL) {
+		errno = EBADF;
+		return NULL;
+	}
+	if(!f->end->maker) {
+		errno = EPERM;
+		return NULL;
+	}
+	f->end->peer->core->watched = 1;
+	return f->end->peer->core;
+}
+
+static int slice(Core *c, int n);
+static sigjmp_buf faultjmp;
+static volatile int inslice;
+static int exited;	/* the stop was an .EXIT */
+
 /* a write would go through, or find nobody there to wait for */
 static int
 chantakes(End *e)
@@ -866,7 +958,7 @@ sixbit(const char *s)
  * channel; TIME gives seconds; SLEEP takes milliseconds; ARG n,
  * byte-pointer,room gives the length of the n-th argument.
  */
-enum { U_IN = 040, U_OUT, U_CLOSE, U_CALL, U_SPAWN, U_JOIN, U_WAIT, U_EXIT, U_INW, U_OUTW };
+enum { U_IN = 040, U_OUT, U_CLOSE, U_CALL, U_SPAWN, U_JOIN, U_WAIT, U_EXIT, U_INW, U_OUTW, U_BREAK };
 
 static void
 call(uint32_t blk)
@@ -936,6 +1028,67 @@ call(uint32_t blk)
 		if(!syssleep(in[0], ina[0])) {
 			waitcall();
 			return;
+		}
+	} else if(name == sixbit("PEEK") && nin >= 2) {
+		/* Looking into the core at the other end of a channel.
+		 * Its words; and beyond them 1000000 is where it is (its
+		 * PC) and 1000001 its flags. */
+		Core *k = peercore(in[0]);
+		if(k == NULL) r = -1;
+		else if(in[1] < k->size) { if(nout > 0) mem[out[0]] = k->m[in[1]]; }
+		else if(in[1] == 01000000) { if(nout > 0) mem[out[0]] = k->pc; }
+		else if(in[1] == 01000001) { if(nout > 0) mem[out[0]] = k->flags; }
+		else { errno = EFAULT; r = -1; }
+	} else if(name == sixbit("POKE") && nin >= 3) {
+		Core *k = peercore(in[0]);
+		if(k == NULL) r = -1;
+		else if(in[1] < k->size) k->m[in[1]] = in[2] & FW;
+		else if(in[1] == 01000000) {
+			/* a new place to be: if it was in a call, it is not now */
+			k->pc = in[2] & RT;
+			if(k->state == C_WAIT) {
+				k->state = C_RUN;
+				k->wend = NULL;
+				k->wdir = 0;
+				k->nwhost = 0;
+				k->wtime = 0;
+			}
+		} else if(in[1] == 01000001) k->flags = in[2] & RT;
+		else { errno = EFAULT; r = -1; }
+	} else if(name == sixbit("HOLD") && nin >= 1) {
+		Core *k = peercore(in[0]);
+		if(k == NULL) r = -1;
+		else k->held = 1;
+	} else if(name == sixbit("FREE") && nin >= 1) {
+		Core *k = peercore(in[0]);
+		if(k == NULL) r = -1;
+		else k->held = 0;
+	} else if(name == sixbit("STEP") && nin >= 1) {
+		/* one instruction of it, now */
+		Core *k = peercore(in[0]), *me = cur;
+		if(k == NULL) r = -1;
+		else if(k->state == C_RUN) {
+			sigjmp_buf save;
+			memcpy(save, faultjmp, sizeof save);
+			k->held = 0;
+			slice(k, 1);
+			if(k->state != C_DEAD)
+				k->held = 1;
+			memcpy(faultjmp, save, sizeof save);
+			inslice = 1;
+			switchto(me);
+		}
+	} else if(name == sixbit("STATE") && nin >= 1) {
+		/* 0 it runs, 1 it waits in a call, 2 it is gone, 3 it is
+		 * held; and where it is */
+		Fd *f;
+		Core *k;
+		if(in[0] >= NFD || (f = &cur->fd[in[0]])->type != FD_CHAN) { errno = EBADF; r = -1; }
+		else if(f->end->peer == NULL) { if(nout > 0) mem[out[0]] = 2; }
+		else {
+			k = f->end->peer->core;
+			if(nout > 0) mem[out[0]] = k->state == C_DEAD ? 2 : k->held ? 3 : k->state == C_WAIT ? 1 : 0;
+			if(nout > 1) mem[out[1]] = k->pc;
 		}
 	} else if(name == sixbit("END") && nin >= 1) {
 		/* that is all we have to say on this channel, for now: the
@@ -1013,6 +1166,15 @@ uuo(int op, int ac, uint32_t ea)
 		else if(r > 0)
 			pc = (pc+1) & RT;
 		return;
+	case U_BREAK:
+		/* stop here, in front of this instruction, until another
+		 * core lets us go: what a debugger puts where it wants to
+		 * look.  The core at the other end of a channel sees it as
+		 * the end of what there is to read, for now. */
+		pc = (pc-1) & RT;
+		cur->held = 1;
+		tellholders(cur);
+		return;
 	case U_INW:
 	case U_OUTW:
 		r = chanio(op == U_INW ? 'r' : 'w', AC(ac), ea, ea, M_WORD);
@@ -1048,6 +1210,7 @@ uuo(int op, int ac, uint32_t ea)
 		}
 		return;
 	case U_EXIT:
+		exited = 1;
 		stopped = 1;
 		exitcode = ea & 0377;
 		return;
@@ -1100,6 +1263,10 @@ slice(Core *c, int n)
 		if(quiet) {
 			pc = (pc-1) & RT;
 			c->state = C_HALT;	/* DDT can look at it */
+		} else if(c->watched) {
+			pc = (pc-1) & RT;
+			c->held = 1;		/* and so can the core that watches it */
+			tellholders(c);
 		} else {
 			if(c->id == 0)
 				exitcode = 1;
@@ -1108,7 +1275,7 @@ slice(Core *c, int n)
 		return done;
 	}
 	inslice = 1;
-	while(n-- > 0 && c->state == C_RUN && !stopped) {
+	while(n-- > 0 && c->state == C_RUN && !stopped && !c->held) {
 		inst = mem[pc];
 		pc = (pc+1) & RT;
 		ninst++;
@@ -1123,8 +1290,17 @@ slice(Core *c, int n)
 	if(stopped && c->state != C_DEAD) {
 		if(halted && quiet)
 			c->state = C_HALT;	/* DDT may want to go on from there */
-		else
+		else if(c->watched && !exited && c->id != 0) {
+			/* a HALT, or something it could not do: the core
+			 * that watches it finds it stopped there */
+			if(!halted)
+				pc = (pc-1) & RT;
+			stopped = halted = 0;
+			c->held = 1;
+			tellholders(c);
+		} else
 			endcore(c);
+		exited = 0;
 	}
 	return done;
 }
@@ -1230,7 +1406,7 @@ runcores(void)
 	for(;;) {
 		most = ndp = alive = 0;
 		for(i = 0; i < ncores; i++) {
-			if(cores[i]->state == C_RUN) {
+			if(cores[i]->state == C_RUN && !cores[i]->held) {
 				n = slice(cores[i], QUANTUM);
 				if(n > most) most = n;
 				if(cores[i] == dpcore) ndp = n;
@@ -1245,6 +1421,16 @@ runcores(void)
 		if(!alive && !(dpcore && lds1_running()))
 			break;
 		if(!most && !idle()) {
+			/* cores held with nobody left to let them go are over */
+			n = 0;
+			for(i = 0; i < ncores; i++)
+				if(cores[i]->held && cores[i]->state != C_DEAD) {
+					switchto(cores[i]);
+					endcore(cores[i]);
+					n++;
+				}
+			if(n)
+				continue;
 			deadlock();
 			switchto(cores[0]);
 			return 3;
@@ -1280,7 +1466,7 @@ tick(void)
 	}
 	most = 0;
 	for(i = 0; i < ncores; i++)
-		if(i != focus && cores[i]->state == C_RUN) {
+		if(i != focus && cores[i]->state == C_RUN && !cores[i]->held) {
 			n = slice(cores[i], 200);
 			if(n > most) most = n;
 		}
@@ -1762,7 +1948,7 @@ again:
 
 	switch(op >> 6) {
 	case 0:
-		if(!testmode && op >= 040 && op <= 051) { uuo(op, ac, ea); return; }
+		if(!testmode && op >= 040 && op <= 052) { uuo(op, ac, ea); return; }
 		if(op >= 001 && op <= 037) {
 			/* LUUO, the real thing */
 			mem[040] = (W)op<<27 | (W)ac<<23 | ea;
@@ -1857,7 +2043,7 @@ again:
 					if(ac & 010) die("JRST 10, in user mode", inst);
 					else {
 						fflush(stdout);
-						if(!quiet)
+						if(!quiet && !(cur->watched && cur->id != 0))	/* a watched core's watcher says so */
 							fprintf(stderr, "HALT at user PC %06o\n", (unsigned)((pc-1)&RT));
 						stopped = halted = 1;
 						pc = ea;	/* where CONTINUE goes on */

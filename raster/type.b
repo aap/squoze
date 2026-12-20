@@ -66,7 +66,7 @@ main() {
 			}
 		} else {
 			if(readw(kbd, &c, 1) != 1) return;
-			if(c == '*n') newline();
+			if(c == '*n' || c == 015) newline();
 			else if(c == 010) {
 				if(cx >= 12) {
 					cx = cx - 6;

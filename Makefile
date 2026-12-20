@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -44,6 +44,10 @@ raster/type: raster/type.b raster/raster.b raster/font.b run10 tools
 raster/term: raster/term.b raster/raster.b raster/font.b run10 tools
 	b/bcc -o raster/term raster/term.b raster/raster.b raster/font.b
 
+# DDT in the garden: a debugger that is a program here (b/prog/uddt.b).
+uddt: b/prog/uddt.b run10 tools
+	b/bcc -o uddt b/prog/uddt.b
+
 # A shell: a line is a program and its arguments.  raster/term sh
 sh: b/prog/sh.b run10 tools
 	b/bcc -o sh b/prog/sh.b
@@ -63,6 +67,7 @@ lambda/diagram: lambda/diagram.b raster/raster.b raster/font.b run10 tools
 test: all
 	./run10 hakmem/hakmem | cmp - hakmem/hakmem.out && echo hakmem ok
 	./run10 cores/cores 2>&1 | cmp - cores/cores.out && echo cores ok
+	./run10 uddt bench < b/prog/uddt.in 2>&1 | cmp - b/prog/uddt.out && echo uddt ok
 	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
 	@cd meta && ./vc parabola.v1 && ./parabola | cmp - parabola.out && \
 	./vc determinant.v2 && ./determinant < determinant.in | cmp - determinant.out && echo "valgol ok"; \
@@ -77,5 +82,5 @@ test: all
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt *.sym */*.sym
 	$(MAKE) -s -C b clean

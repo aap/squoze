@@ -32,12 +32,12 @@ run() {
 	extrn ln, name, v;
 	auto ch, c, i;
 
+	args(ln);	/* before the core is made: it takes them with it */
 	ch = spawn();
 	if(ch < 0) {
 		printf("no core*n");
 		return;
 	}
-	args(ln);
 	if(boot(ch, name) < 0) {
 		printf("%s?*n", name);
 		close(ch);

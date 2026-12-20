@@ -226,6 +226,58 @@ args1:	ILDB a,b
 	JFCL 0,0
 	JRST b.n11
 
+; Looking into the core at the other end of a channel.
+;   cexam(ch, a)  the word at a; 1000000 is where it is, 1000001 its flags
+;   cdepo(ch, a, w)
+;   chold(ch)  stop it     cfree(ch)  let it go     cstep(ch)  one instruction
+;   cstate(ch, v)  0 it runs, 1 it waits, 2 it is gone, 3 it is held;
+;                 v[0] gets where it is
+_cexam:	.+1
+	.CALL [	SETZ
+		SIXBIT /PEEK/
+		MOVE 2(sp)
+		MOVE 3(sp)
+		SETZM callv ]
+	JRST reterr
+	MOVE a,callv
+	JRST reta
+_cdepo:	.+1
+	.CALL [	SETZ
+		SIXBIT /POKE/
+		MOVE 2(sp)
+		MOVE 3(sp)
+		SETZ 4(sp) ]
+	JRST reterr
+	JRST b.n11
+_chold:	.+1
+	.CALL [	SETZ
+		SIXBIT /HOLD/
+		SETZ 2(sp) ]
+	JRST reterr
+	JRST b.n11
+_cfree:	.+1
+	.CALL [	SETZ
+		SIXBIT /FREE/
+		SETZ 2(sp) ]
+	JRST reterr
+	JRST b.n11
+_cstep:	.+1
+	.CALL [	SETZ
+		SIXBIT /STEP/
+		SETZ 2(sp) ]
+	JRST reterr
+	JRST b.n11
+_cstate:	.+1
+	MOVE b,3(sp)
+	.CALL [	SETZ
+		SIXBIT /STATE/
+		MOVE 2(sp)
+		MOVEM callv
+		SETZM 0(b) ]
+	JRST reterr
+	MOVE a,callv
+	JRST reta
+
 ; Cores and channels.
 ; spawn(): a new core; the channel to it.  join(a, b): the channels a
 ; and b made one, between whatever is at their other ends.  wait(v, n):

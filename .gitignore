@@ -17,6 +17,7 @@ b/prog/*
 !b/prog/*.b
 !b/prog/*.h
 !b/prog/*.out
+!b/prog/*.in
 __pycache__/
 *.swp
 meta/meta2
@@ -32,3 +33,4 @@ meta/valgol2
 meta/valgol2.s
 meta/determinant
 meta/determinant.s
+/uddt

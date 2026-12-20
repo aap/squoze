@@ -263,7 +263,7 @@ input(void)
 			quit = 1;
 			break;
 		case SDL_TEXTINPUT:
-			if(!(SDL_GetModState() & KMOD_CTRL))
+			if(!(SDL_GetModState() & (KMOD_CTRL|KMOD_ALT)))
 				for(i = 0; e.text.text[i]; i++)
 					key(e.text.text[i]);
 			break;
@@ -281,22 +281,47 @@ input(void)
 			}
 			else if(k == SDLK_ESCAPE && (keyfd[1] < 0 || e.key.repeat))
 				quit = 1;	/* nobody reads the keys, or it is held down */
-			else if(k == SDLK_RETURN || k == SDLK_KP_ENTER) key('\n');
+			else if(k == SDLK_RETURN || k == SDLK_KP_ENTER) key('\r');
 			else if(k == SDLK_BACKSPACE) key('\b');
 			else if(k == SDLK_TAB) key('\t');
 			else if(k == SDLK_ESCAPE) key(033);
 			else if(k == SDLK_DELETE) key(0177);
 			else if((e.key.keysym.mod & KMOD_CTRL) && k >= '@' && k < 0177)
 				key(k & 037);
+			else if((e.key.keysym.mod & KMOD_ALT) && k >= ' ' && k < 0177) {
+				/* alt with a key is altmode and then the key, a
+				 * letter as a capital if shift is down */
+				key(033);
+				key((e.key.keysym.mod & KMOD_SHIFT) && k >= 'a' && k <= 'z' ? k - 040 : k);
+			}
 			break;
 		}
-	/* SQUOZE_KEYS=text types it, a character a look, where nobody can */
+	/* SQUOZE_KEYS=text types it, a key a look, where nobody can: as
+	 * the events a keyboard would make, so that what is tried is what
+	 * a keyboard goes through */
 	{
 		static const char *t;
+		SDL_Event ev;
 		if(t == NULL && (t = getenv("SQUOZE_KEYS")) == NULL)
 			t = "";
-		if(*t && keyfd[1] >= 0)
-			key(*t++);
+		if(*t && keyfd[1] >= 0) {
+			int ch = *t++ & 0177;
+			memset(&ev, 0, sizeof ev);
+			if(ch >= 040 && ch < 0177) {
+				ev.type = SDL_TEXTINPUT;
+				ev.text.text[0] = ch;
+			} else {
+				ev.type = SDL_KEYDOWN;
+				if(ch == 015 || ch == 012 && 0) ev.key.keysym.sym = SDLK_RETURN;
+				else if(ch == 033) ev.key.keysym.sym = SDLK_ESCAPE;
+				else if(ch == 0177) ev.key.keysym.sym = SDLK_DELETE;
+				else {
+					ev.key.keysym.sym = ch | 0140;
+					ev.key.keysym.mod = KMOD_LCTRL;
+				}
+			}
+			SDL_PushEvent(&ev);
+		}
 	}
 	b = SDL_GetMouseState(&x, &y);
 	ptrx = x;
@@ -445,6 +470,17 @@ show(void)
 	SDL_SetRenderTarget(ren, NULL);
 	if(!ras)
 		SDL_RenderCopy(ren, glow, NULL, &dst);
+	else {
+		/* lines over a raster: in the middle of the screen, as they
+		 * are without one */
+		SDL_Rect g;
+		int ow, oh;
+		SDL_GetRendererOutputSize(ren, &ow, &oh);
+		g.w = g.h = VSIZE;
+		g.x = (ow - VSIZE)/2;
+		g.y = (oh - VSIZE)/2;
+		SDL_RenderCopy(ren, glow, NULL, &g);
+	}
 	if(ptex) {
 		SDL_Rect pr = { ptrx, ptry, ARROWW, ARROWH };
 		SDL_RenderCopy(ren, ptex, NULL, &pr);

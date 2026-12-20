@@ -345,7 +345,7 @@ typeaddr(hword a)
 }
 
 /* the garden's calls, opcodes 040 and up */
-static char *gcalls[] = { ".IN", ".OUT", ".CLOSE", ".CALL", ".SPAWN", ".JOIN", ".WAIT", ".EXIT", ".INW", ".OUTW" };
+static char *gcalls[] = { ".IN", ".OUT", ".CLOSE", ".CALL", ".SPAWN", ".JOIN", ".WAIT", ".EXIT", ".INW", ".OUTW", ".BREAK" };
 
 word
 parsesym(void)
@@ -371,7 +371,7 @@ parsesym(void)
 	for(i = 0; i < 8; i++)
 		if(strcasecmp(iomnemonics[i], bufstart) == 0)
 			return (word)0700<<27 | i<<23;
-	for(i = 0; i < 10; i++)
+	for(i = 0; i < 11; i++)
 		if(strcasecmp(gcalls[i], bufstart) == 0)
 			return (040+i) << 27;
 	return BUF_ERR;
@@ -551,7 +551,7 @@ prword(int mode, word wd)
 			typestr(findsymval(wd));
 		else if(bop(wd))
 			typestr(bop(wd));	/* B's threaded code: b.x for JSP 16,b.x */
-		else if((wd>>27) >= 040 && (wd>>27) <= 051){
+		else if((wd>>27) >= 040 && (wd>>27) <= 052){
 			/* the garden's calls */
 			char sbuf[100], *sy;
 			int n = sprintf(sbuf, "%s ", gcalls[(wd>>27) - 040]);

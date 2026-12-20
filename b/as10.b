@@ -1107,8 +1107,8 @@ setup() {
 	define(intern("NOP"), 0255000000000, INS);
 	/* the garden's calls */
 	i = 0;
-	while(i < 10) {
-		nth(".IN .OUT .CLOSE .CALL .SPAWN .JOIN .WAIT .EXIT .INW .OUTW", i, s);
+	while(i < 11) {
+		nth(".IN .OUT .CLOSE .CALL .SPAWN .JOIN .WAIT .EXIT .INW .OUTW .BREAK", i, s);
 		ins(s, "", 040 + i);
 		i++;
 	}

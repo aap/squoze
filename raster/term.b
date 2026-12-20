@@ -15,6 +15,7 @@ wd; ht; wl;
 v[4];
 tline[200];	/* the line being typed, and after it those not yet read */
 nline; sent; typed;
+raw;		/* the program wants keys as they come, and not shown */
 cx; cy;
 
 num(s) {
@@ -49,7 +50,10 @@ newline() {
 
 /* a character on the screen, from the program or from the keys */
 show(c) {
-	extrn cx, cy, wd;
+	extrn cx, cy, wd, raw;
+	/* 021 asks for keys as they come, 023 for lines again */
+	if(c == 021) { raw = 1; return; }
+	if(c == 023) { raw = 0; return; }
 	if(c == '*n') newline();
 	else if(c == 015) cx = 6;
 	else if(c == 011) cx = cx + 48 - (cx - 6)%48;
@@ -66,7 +70,7 @@ show(c) {
 }
 
 main() {
-	extrn argv, fb, v, tline, nline, sent, typed, cx, cy, wd, ht, wl;
+	extrn argv, fb, v, tline, nline, sent, typed, cx, cy, wd, ht, wl, raw;
 	auto kbd, ch, c, n, live, a;
 
 	wd = 1024; ht = 768;
@@ -108,14 +112,26 @@ main() {
 		if(c == 0) {
 			if(readw(kbd, &c, 1) != 1) return;
 			if(!live) return;		/* any key when it is over */
-			if(c == 4) {
+			if(c == 015 && !raw) c = '*n';	/* return ends a line */
+			if(raw) {
+				/* as it comes, to be read when asked for */
+				if(nline < 199) tline[nline++] = c;
+				typed = nline;
+				c = -1;
+			}
+			if(c < 0) ;
+			else if(c == 4) {
 				/* control-D: what is typed of the line goes as it
 				   is; at the beginning of one, it is the end, and
 				   waits its turn behind the lines before it */
 				if(nline == typed && nline < 199) tline[nline++] = 4;
 				typed = nline;
 			} else if(c == 010 || c == 0177) {
-				if(nline > typed) { nline--; show(010); }
+				if(nline > typed) {
+					nline--;
+					show(010);
+					if(tline[nline] < 040) show(010);	/* it was shown as two */
+				}
 			} else if(c == '*n') {
 				if(nline < 199) tline[nline++] = c;
 				typed = nline;
@@ -123,6 +139,12 @@ main() {
 			} else if(c >= 040 && nline < 198) {
 				tline[nline++] = c;
 				show(c);
+			} else if(nline < 198) {
+				/* a control character goes into the line like any
+				   other, and is shown with an arrow's head */
+				tline[nline++] = c;
+				show('^');
+				show(c + 0100);
 			}
 		} else if(c == 1) {
 			if(readw(ch, &c, 1) != 1) {
