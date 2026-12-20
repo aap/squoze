@@ -236,6 +236,33 @@ place(void)
 	return r;
 }
 
+/* SQUOZE_KEYLOG=file writes down what the keyboard says, for when a
+ * key does not do what it should */
+static void
+keylog(SDL_Event *e)
+{
+	static FILE *f;
+	static int tried;
+	const char *n;
+
+	if(!tried) {
+		tried = 1;
+		if((n = getenv("SQUOZE_KEYLOG")) != NULL)
+			f = fopen(n, "w");
+	}
+	if(f == NULL)
+		return;
+	if(e->type == SDL_KEYDOWN || e->type == SDL_KEYUP)
+		fprintf(f, "%s sym %x (%s) scancode %d mod %x\n", e->type == SDL_KEYDOWN ? "down" : "up  ",
+			(unsigned)e->key.keysym.sym, SDL_GetKeyName(e->key.keysym.sym),
+			e->key.keysym.scancode, e->key.keysym.mod);
+	else if(e->type == SDL_TEXTINPUT)
+		fprintf(f, "text %02x %02x\n", (unsigned char)e->text.text[0], (unsigned char)e->text.text[1]);
+	fflush(f);
+}
+
+static int ctl;		/* a control key is down */
+
 static void
 key(int c)
 {
@@ -257,18 +284,33 @@ input(void)
 	int x, y, k, i;
 	Uint32 b;
 
-	while(SDL_PollEvent(&e))
+	while(SDL_PollEvent(&e)) {
+		keylog(&e);
 		switch(e.type) {
 		case SDL_QUIT:
 			quit = 1;
 			break;
 		case SDL_TEXTINPUT:
-			if(!(SDL_GetModState() & (KMOD_CTRL|KMOD_ALT)))
+			if(!ctl && !(SDL_GetModState() & (KMOD_CTRL|KMOD_ALT)))
 				for(i = 0; e.text.text[i]; i++)
 					key(e.text.text[i]);
 			break;
+		case SDL_KEYUP:
+			k = e.key.keysym.sym;
+			if(k == SDLK_LCTRL || k == SDLK_RCTRL || k == SDLK_CAPSLOCK)
+				ctl = 0;
+			break;
 		case SDL_KEYDOWN:
 			k = e.key.keysym.sym;
+			/* Control is kept track of here: the key itself, and the
+			 * one beside A where it belongs, whatever the host has
+			 * made of that.  What SDL says of it is believed too. */
+			if(k == SDLK_LCTRL || k == SDLK_RCTRL || k == SDLK_CAPSLOCK) {
+				ctl = 1;
+				break;
+			}
+			if(ctl)
+				e.key.keysym.mod |= KMOD_LCTRL;
 			if(k == SDLK_BACKSPACE && (e.key.keysym.mod & KMOD_CTRL) && (e.key.keysym.mod & KMOD_ALT))
 				quit = 1;
 			else if((k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) && (e.key.keysym.mod & KMOD_CTRL) && (e.key.keysym.mod & KMOD_ALT)) {
@@ -296,6 +338,7 @@ input(void)
 			}
 			break;
 		}
+	}
 	/* SQUOZE_KEYS=text types it, a key a look, where nobody can: as
 	 * the events a keyboard would make, so that what is tried is what
 	 * a keyboard goes through */
