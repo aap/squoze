@@ -27,7 +27,6 @@
 #include <string.h>
 #include <errno.h>
 #include "lds1.h"
-#include "../screen.h"
 
 #define RT 0777777u
 #define H18(w) ((uint32_t)((w) >> 18) & RT)
@@ -93,12 +92,18 @@ static double nextframe;
 
 /* ------------------------------------------------------------------ memory */
 
-/* the memory of the core it is attached to */
-static W *mem;
-void lds1_attach(W *m) { mem = m; }
+/* the host (lds1.h) */
+static Lds1Host H;
+static W *mem;			/* lds1_attach's memory array */
 
-static W rd(uint32_t a) { R(MAR) = a & RT; return mem ? mem[a & RT] : 0; }
-static void wr(uint32_t a, W w) { R(MAR) = a & RT; if(mem) mem[a & RT] = w & 0777777777777ULL; }
+static W memread(void *h, uint32_t a) { (void)h; return mem ? mem[a & RT] : 0; }
+static void memwrite(void *h, uint32_t a, W w) { (void)h; if (mem) mem[a & RT] = w & 0777777777777ULL; }
+
+void lds1_host(const Lds1Host *host) { H = *host; }
+void lds1_attach(W *m) { mem = m; if (!H.read) { H.read = memread; H.write = memwrite; } }
+
+static W rd(uint32_t a) { R(MAR) = a & RT; return H.read ? H.read(H.h, a & RT) & 0777777777777ULL : 0; }
+static void wr(uint32_t a, W w) { R(MAR) = a & RT; if (H.write) H.write(H.h, a & RT, w & 0777777777777ULL); }
 
 /* a word written by the clipper or matrix multiplier: WAR, WCR (5.7) */
 static void wrout(W w)
@@ -110,17 +115,17 @@ static void wrout(W w)
 
 /* ------------------------------------------------------------------ scope */
 
-/* The scope is 12 bits each way, and wraps.  What is drawn goes to the
- * garden's screen (screen.h), which shows it and lets it fade. */
+/* The scope is 12 bits each way, and wraps.  Lines and points go to the
+ * host; a refresh display has no frames, but the host is told every 1/30 s
+ * of display time so that a raster viewer can present. */
 static int beamx, beamy;
 
 static void scope_vertex(int code, int x, int y, int z)
 {
 	int sx = ((x & 07777) ^ 04000) - 04000;
 	int sy = ((y & 07777) ^ 04000) - 04000;
-	(void)z;
-	if (code == 17) screen_line(beamx, beamy, sx, sy);
-	else if (code == 18) screen_point(sx, sy);
+	if (code == 17 && H.line) H.line(H.h, beamx, beamy, sx, sy, z);
+	else if (code == 18 && H.point) H.point(H.h, sx, sy, z);
 	beamx = sx; beamy = sy;
 	drawn = 1;
 }
@@ -132,9 +137,27 @@ static void scope_point(int x, int y, int z) { scope_vertex(18, x, y, z); }
 void lds1_present(void)
 {
 	if (!drawn) return;
-	screen_present();
+	if (H.refresh) H.refresh(H.h);
 	drawn = 0; framed++;
 }
+
+/* --------------------------------------------------- the interrupt line (7.6) */
+
+static int stoppedp(void);
+static int piup;
+
+/* "stop" covers I/O stop, program stop, hit stop, WCR stop and the scope
+ * select violation; alarms and map violations never happen here */
+static void updatepi(void)
+{
+	int up = L.stopint && stoppedp() && L.pi;
+	if (up != piup) {
+		piup = up;
+		if (H.pi) H.pi(H.h, L.pi, up);
+	}
+}
+
+int lds1_interrupting(void) { return piup; }
 
 /* ------------------------------------------------------------- conditions */
 
@@ -772,9 +795,10 @@ static void transmit(W inst)
 				break;
 			case 016:	/* SBKL: lights are register 6 */
 				if (r == 6) {	/* word bit 0 is lamp 0 */
-					int b, l = (int)((w0 >> 28) & 0377);
+					int b, l = (int)((w0 >> 28) & 0377), old = L.lights;
 					L.lights = 0;
 					for (b = 0; b < 8; b++) if (l & (0200 >> b)) L.lights |= 1 << b;
+					if (L.lights != old && H.lights) H.lights(H.h, L.lights);
 				}
 				break;
 			default: break;
@@ -917,6 +941,7 @@ void lds1_run_until(double t)
 			if (L.soh && (R(SR) & SRBIT(C_HITF))) L.hitstop = 1;
 			if (L.sowcr && !(R(WCR) & 0400000) && R(WCR)) L.wcrstop = 1;
 		}
+		updatepi();
 		/* the tablet writes [X | Y] at WAR while PF4 is set, every 20 ms (7.8) */
 		if ((R(SR) & SRBIT(4)) && L.t >= L.tabnext) {
 			wrout(XWD(L.tabx, L.taby));	/* 18-bit halves, sign and all */
@@ -944,6 +969,7 @@ void lds1_powerup(void)
 {
 	memset(&L, 0, sizeof L);
 	sysclear();
+	piup = 0;
 	L.sel = 1; L.permit = 0377;	/* scope 0 selected and all scopes permitted, as a panel would */
 	L.stos = 1;
 	L.size = 8; L.ptr = 28;
@@ -967,6 +993,7 @@ void lds1_cono(uint32_t e)
 	if (B(30) && L.iostop) { L.iostop = 0; step(); L.iostop = 1; }
 	if (B(32)) L.pi = e & 7;
 #undef B
+	updatepi();
 }
 
 uint32_t lds1_coni(void)
@@ -981,6 +1008,7 @@ uint32_t lds1_coni(void)
 	if (L.progstop) s |= 0200;
 	if (L.hitstop) s |= 0100;
 	if (L.selstop) s |= 040;
+	if (piup) s |= 04;		/* the LDS-1 caused an interrupt */
 	s |= L.pi & 7;
 	return s;
 }
@@ -991,6 +1019,7 @@ void lds1_datao(W word)
 	L.priv = 1;
 	execute(word, 0777777);
 	L.priv = 0;
+	updatepi();
 }
 
 void lds1_trace(int on) { ltrace = on; }

@@ -2575,6 +2575,14 @@ int ddtmain(int argc, char *argv[]);
 static int wantimage;
 static int dump;
 
+/* The display's view of the garden: memory is attached when a core first
+ * speaks to device 130 (lds1_attach), what it draws goes to the screen,
+ * and run10 has no priority interrupts. */
+static void dp_line(void *h, int x0, int y0, int x1, int y1, int z) { (void)h; (void)z; screen_line(x0, y0, x1, y1); }
+static void dp_point(void *h, int x, int y, int z) { (void)h; (void)z; screen_point(x, y); }
+static void dp_refresh(void *h) { (void)h; screen_present(); }
+static Lds1Host gardenhost = { NULL, NULL, NULL, NULL, dp_line, dp_point, dp_refresh, NULL };
+
 int
 main(int argc, char *argv[])
 {
@@ -2583,6 +2591,7 @@ main(int argc, char *argv[])
 
 	initcores();
 	wallbase = wall();
+	lds1_host(&gardenhost);
 	lds1_powerup();
 	lds1_speed(32);		/* until -a says otherwise */
 
