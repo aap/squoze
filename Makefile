@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -31,6 +31,10 @@ tools: run10
 # The display (lds1/): a cube turning, its program in B.
 lds1/cube: lds1/cube.b lds1/lds1.b lds1/lds1b.h run10 tools
 	b/bcc -o lds1/cube lds1/cube.b lds1/lds1.b
+
+# Latin and Greek in Hershey's letters.
+lds1/page: lds1/page.b lds1/chars.b lds1/text.b lds1/hfont.b lds1/hmarks.b lds1/lds1.b lds1/lds1b.h run10 tools
+	b/bcc -o lds1/page lds1/page.b lds1/chars.b lds1/text.b lds1/hfont.b lds1/hmarks.b lds1/lds1.b
 
 # A raster in a core's memory, and the pointer drawing on it.
 raster/sketch: raster/sketch.b raster/raster.b run10 tools
@@ -72,6 +76,7 @@ test: all
 	./run10 hakmem/hakmem | cmp - hakmem/hakmem.out && echo hakmem ok
 	./run10 cores/cores 2>&1 | cmp - cores/cores.out && echo cores ok
 	./run10 uddt bench < b/prog/uddt.in 2>&1 | cmp - b/prog/uddt.out && echo uddt ok
+	@./run10 -n -a -f -T 1 lds1/page 2>&1 | awk '/of text/ { s = $$5 } /refreshes/ { if(s == 79 && $$3 > 30000) print "page ok"; else { print "page FAILED:", s, $$0; exit 1 } }'
 	(./run10 hack/hack hack/pdp6.hack < hack/test.in; ./run10 hack/hack hack/latin.hack < hack/latin.in) | cmp - hack/test.out && echo hack ok
 	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
 	@cd meta && ./vc parabola.v1 && ./parabola | cmp - parabola.out && \
@@ -81,11 +86,11 @@ test: all
 	test "`echo 110100 | ../run10 ../lambda/lambda invert.blc`" = 001011 && \
 	test "`echo 1101000 | ../run10 ../lambda/lambda reverse.blc`" = 0001011 && echo "blc ok"; \
 	r=$$?; rm -f blc blc.s blc.sym invert.blc reverse.blc; exit $$r
-	@./run10 -n -f -T 1 lds1/cube 2>&1 | awk '{ if($$1 >= 20 && $$3 >= 12*$$1) print "lds1 ok"; else { print "lds1 FAILED:", $$0; exit 1 } }'
+	@./run10 -n -a -f -T 1 lds1/cube 2>&1 | awk '{ if($$1 >= 20 && $$3 >= 12*$$1) print "lds1 ok"; else { print "lds1 FAILED:", $$0; exit 1 } }'
 	[ "`echo 1101000 | lambda/lambda lambda/reverse.blc`" = 0001011 ] && [ "`echo 110100 | lambda/lambda lambda/invert.blc`" = 001011 ] && echo lambda ok
 	$(MAKE) -s -C b selfhost
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack *.sym */*.sym
 	$(MAKE) -s -C b clean

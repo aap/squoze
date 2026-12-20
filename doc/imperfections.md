@@ -105,9 +105,19 @@ found twice.  When one is mended, take it out.
 
 - It never interrupts; device 134 (the memory map) is not there;
   timing is estimated; the clipper computes the right answer and not
-  the microcode's.  Characters, 2D curves, the matrix stack and the
-  stop conditions have never been run by anything.
+  the microcode's.  2D curves, the matrix stack and the stop conditions
+  have never been run by anything.
 - Its assembly examples have not been brought over.
+
+## Text
+
+- Nine-bit characters exist only in `lds1/text.b`.  Files, the
+  terminal and B's strings are seven bits.
+- A mark over a Greek capital is put at its upper left by rule of
+  thumb.  The iota subscript has not been tried.
+- The FONT register has to be loaded again before every DOCHAR, or
+  a line begins in the middle of a word of text: so the real display,
+  and so the model.
 
 ## Lambda
 
