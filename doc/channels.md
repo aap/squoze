@@ -274,6 +274,48 @@ real link nobody can know; here one program runs all the cores and
 does know.  It is what lets one core stand between a keyboard and a
 program without a third to hold the typing (`raster/term.b`).
 
+### Looking into another core
+
+A core may look into the cores it made, each through the channel it
+got when it made it, and into no other: not into its maker, and not
+into a core it was joined to.  The channel, held from that end, is
+the right.
+
+    .CALL [SETZ ? SIXBIT /PEEK/ ? MOVE CH ? MOVE ADDR ? SETZM WORD]
+    .CALL [SETZ ? SIXBIT /POKE/ ? MOVE CH ? MOVE ADDR ? SETZ WORD]
+    .CALL [SETZ ? SIXBIT /HOLD/ ? SETZ CH]      stop it where it is
+    .CALL [SETZ ? SIXBIT /FREE/ ? SETZ CH]      let it go
+    .CALL [SETZ ? SIXBIT /STEP/ ? SETZ CH]      one instruction of it, now
+    .CALL [SETZ ? SIXBIT /STATE/ ? MOVE CH ? MOVEM S ? SETZM PC]
+
+Addresses go on beyond the memory: 1000000 is where the core is, and
+1000001 its flags.  Putting a core somewhere else takes it out of a
+call it was waiting in; that is safe because a waiting core is always
+in front of its call.  STATE says 0 for running, 1 for waiting in a
+call, 2 for gone, 3 for held.
+
+`.BREAK` (operation 052) holds the core that executes it, in front of
+the instruction: a debugger puts it where it wants to look.  A core
+that stops itself says so as the end of input is said: the next read
+at the other end of each of its channels comes back with nothing,
+once, and whoever reads there can ask for its state.
+A core that has been looked into is held, not ended, where it would
+have halted or done something impossible.
+
+`uddt` (`b/prog/uddt.b`) is a DDT made of these, in B: `./uddt prog`,
+or `raster/term uddt prog`.  It loads the program into a core through
+the loader every new core has, holds it, and then opens locations,
+sets stops, steps and proceeds, key by key as DDT does; while the
+program runs it stands between it and the typing as the shell does.
+The DDT that is part of `run10` stays as the way in from outside, for
+when the garden itself is what is broken.
+
+A program that wants keys as they come, unechoed, types the character
+021 at its terminal, and 023 to have lines again.  Both terminals
+know this: the one in the raster, and `run10` for the host's.
+
+What is still wrong or missing is kept in `doc/imperfections.md`.
+
 ### The end, for now
 
 A channel goes both ways and closing it ends both.  To say only "that

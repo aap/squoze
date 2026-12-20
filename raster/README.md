@@ -23,6 +23,7 @@ The keys and the pointer are things to open and read, so a core waits
 for them like for anything else, and for both at once with `.WAIT`:
 
     KBD:      a character a key
+              (alt with a key is altmode, 033, and then the key; return is 015)
     MOUSE:    five a happening: the buttons, then x and y, each as two of six bits
 
 A happening is a button going down or up, or the pointer moving while

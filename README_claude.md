@@ -31,6 +31,8 @@ built by PDP-10 programs that `run10` runs.
 | `lds1/` | the Evans & Sutherland LDS-1, a line drawing display of 1969, as a device a core can have; a cube in B (`lds1/cube`) |
 | `raster/` | pictures in a core's memory: one bit a point (`raster/sketch`, the pointer draws), colour (`raster/image`), blocks, letters and keys (`raster/type`), a terminal that runs any program, and a shell to run in it (`raster/term sh`); and the core itself as a picture (`run10 -i`, DDT's `:image`) |
 | `screen.c` | the host's screen, on SDL: a window, or the bare console with `SDL_VIDEODRIVER=kmsdrm` |
+| `uddt` | DDT as a program in the garden (`b/prog/uddt.b`): `./uddt sh`, then `run$B`, `$G` |
+| `doc/imperfections.md` | what is known to be missing, wrong or awkward |
 | `meta/` | META II, the compiler of compilers, compiled by itself, its orders being PDP-10 instructions; VALGOL I from the same paper; a compiler from lambda notation to bits |
 | `bench.asm` | a place to sit: `./bench` |
 | `lambda/` | sectorlambda, a binary lambda calculus machine (`echo 1101000 \| lambda/lambda lambda/reverse.blc`) |
