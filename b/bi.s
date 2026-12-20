@@ -371,3 +371,15 @@ b.b27==b.b6
 b.b30==b.b7
 b.b31==b.b10
 b.b32==b.b11
+; =^
+b.b133:
+	POP sp,r1
+	MOVE r2,0(sp)
+	XORB r1,0(r2)
+	MOVEM r1,0(sp)
+	JRST 0,0(ip)
+; ^: one or the other and not both
+b.b33:
+	POP sp,r1
+	XORM r1,0(sp)
+	JRST 0,0(ip)

@@ -2804,7 +2804,45 @@ _expr:
 	21
 	JSP 16,b.b14
 	JSP 16,b.n3
+	JSP 16,b.t
+	%L323
 %L322:
+	JSP 16,b.ia
+	61
+	JSP 16,b.c
+	116
+	JSP 16,b.b4
+	JSP 16,b.f
+	%L324
+	JSP 16,b.ix
+	_gen1
+	JSP 16,b.n2
+	JSP 16,b.c
+	142
+	JSP 16,b.c
+	33
+	JSP 16,b.n3
+	JSP 16,b.t
+	%L325
+%L324:
+	JSP 16,b.ia
+	61
+	JSP 16,b.c
+	117
+	JSP 16,b.b4
+	JSP 16,b.f
+	%L326
+	JSP 16,b.ix
+	_gen1
+	JSP 16,b.n2
+	JSP 16,b.c
+	142
+	JSP 16,b.c
+	133
+	JSP 16,b.n3
+%L326:
+%L325:
+%L323:
 %L321:
 %L317:
 %L315:
@@ -2840,7 +2878,7 @@ _expr:
 
 _errflush:
 	.+1
-%L323:
+%L327:
 	JSP 16,b.s
 	3
 	JSP 16,b.a
@@ -2861,7 +2899,7 @@ _errflush:
 	JSP 16,b.b5
 	JSP 16,b.b3
 	JSP 16,b.f
-	%L324
+	%L330
 	JSP 16,b.iva
 	2
 	JSP 16,b.x
@@ -2869,8 +2907,8 @@ _errflush:
 	JSP 16,b.n1
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L323
-%L324:
+	%L327
+%L330:
 	JSP 16,b.ivx
 	_peeksym
 	JSP 16,b.a
@@ -2898,12 +2936,12 @@ _lookup:
 	JSP 16,b.x
 	_nwps
 	JSP 16,b.b1
-%L325:
+%L331:
 	JSP 16,b.iva
 	3
 	JSP 16,b.u10
 	JSP 16,b.f
-	%L326
+	%L332
 	JSP 16,b.iva
 	2
 	JSP 16,b.va
@@ -2912,22 +2950,22 @@ _lookup:
 	JSP 16,b.u3
 	JSP 16,b.b114
 	JSP 16,b.t
-	%L325
-%L326:
+	%L331
+%L332:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	0
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L327
+	%L333
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
 	2
 	JSP 16,b.u2
 	JSP 16,b.b1
-%L327:
+%L333:
 	JSP 16,b.iva
 	2
 	JSP 16,b.x
@@ -2938,7 +2976,7 @@ _lookup:
 	JSP 16,b.x
 	_symsz
 	JSP 16,b.b117
-%L330:
+%L334:
 	JSP 16,b.iva
 	4
 	JSP 16,b.x
@@ -2952,7 +2990,7 @@ _lookup:
 	JSP 16,b.b1
 	JSP 16,b.u3
 	JSP 16,b.f
-	%L331
+	%L335
 	JSP 16,b.iva
 	5
 	JSP 16,b.x
@@ -2963,12 +3001,12 @@ _lookup:
 	JSP 16,b.x
 	_nwps
 	JSP 16,b.b1
-%L332:
+%L336:
 	JSP 16,b.iva
 	3
 	JSP 16,b.u10
 	JSP 16,b.f
-	%L333
+	%L337
 	JSP 16,b.iva
 	4
 	JSP 16,b.u7
@@ -2979,21 +3017,21 @@ _lookup:
 	JSP 16,b.u3
 	JSP 16,b.b5
 	JSP 16,b.f
-	%L334
+	%L340
 	JSP 16,b.ix
 	%LL37+0
 	JSP 16,b.n6
-%L334:
+%L340:
 	JSP 16,b.t
-	%L332
-%L333:
+	%L336
+%L337:
 	JSP 16,b.ix
 	_symtab
 	JSP 16,b.a
 	2
 	JSP 16,b.b14
 	JSP 16,b.n7
-%L335:
+%L341:
 	JSP 16,b.s
 	7
 	JSP 16,b.va
@@ -3005,16 +3043,16 @@ _lookup:
 	_stablen
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L336
+	%L342
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
 	0
 	JSP 16,b.b1
-%L336:
+%L342:
 	JSP 16,b.t
-	%L330
-%L331:
+	%L334
+%L335:
 	JSP 16,b.ivx
 	_symused
 	JSP 16,b.u5
@@ -3022,7 +3060,7 @@ _lookup:
 	_stabsz
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L337
+	%L343
 	JSP 16,b.ix
 	_err
 	JSP 16,b.n2
@@ -3037,7 +3075,7 @@ _lookup:
 	JSP 16,b.c
 	1
 	JSP 16,b.n3
-%L337:
+%L343:
 	JSP 16,b.iva
 	6
 	JSP 16,b.va
@@ -3071,12 +3109,12 @@ _lookup:
 	JSP 16,b.x
 	_nwps
 	JSP 16,b.b1
-%L340:
+%L344:
 	JSP 16,b.iva
 	3
 	JSP 16,b.u10
 	JSP 16,b.f
-	%L341
+	%L345
 	JSP 16,b.iva
 	4
 	JSP 16,b.u7
@@ -3086,18 +3124,18 @@ _lookup:
 	JSP 16,b.u3
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L340
-%L341:
+	%L344
+%L345:
 	JSP 16,b.ia
 	6
 	JSP 16,b.n7
 	JSP 16,b.n11
 %LL37:
-	%L335
+	%L341
 
 _symbol:
 	.+1
-%L342:
+%L346:
 	JSP 16,b.s
 	5
 	JSP 16,b.x
@@ -3106,7 +3144,7 @@ _symbol:
 	0
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L343
+	%L347
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3120,7 +3158,7 @@ _symbol:
 	JSP 16,b.ia
 	3
 	JSP 16,b.n7
-%L343:
+%L347:
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3130,11 +3168,11 @@ _symbol:
 	JSP 16,b.ix
 	_eof
 	JSP 16,b.f
-	%L344
+	%L350
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L344:
+%L350:
 	JSP 16,b.iva
 	3
 	JSP 16,b.c
@@ -3146,14 +3184,14 @@ _symbol:
 	3
 	JSP 16,b.n4
 	JSP 16,b.z
-	%L345
-%L346==1
-%L347:
+	%L351
+%L352==1
+%L353:
 	JSP 16,b.ix
 	%LL40+0
 	JSP 16,b.n6
-%L350==42
-%L351:
+%L354==42
+%L355:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3165,8 +3203,8 @@ _symbol:
 	72
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L352==43
-%L353:
+%L356==43
+%L357:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3178,8 +3216,8 @@ _symbol:
 	73
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L354==71
-%L355:
+%L360==71
+%L361:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3191,8 +3229,8 @@ _symbol:
 	33
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L356==35
-%L357:
+%L362==35
+%L363:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3204,11 +3242,11 @@ _symbol:
 	1
 	JSP 16,b.n3
 	JSP 16,b.f
-	%L360
+	%L364
 	JSP 16,b.ic
 	41
 	JSP 16,b.n7
-%L360:
+%L364:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3220,8 +3258,8 @@ _symbol:
 	34
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L361==37
-%L362:
+%L365==37
+%L366:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3233,11 +3271,11 @@ _symbol:
 	1
 	JSP 16,b.n3
 	JSP 16,b.f
-	%L363
+	%L367
 	JSP 16,b.ic
 	40
 	JSP 16,b.n7
-%L363:
+%L367:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3249,8 +3287,8 @@ _symbol:
 	36
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L364==27
-%L365:
+%L370==27
+%L371:
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3261,7 +3299,7 @@ _symbol:
 	75
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L366
+	%L372
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3273,7 +3311,7 @@ _symbol:
 	51
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L366:
+%L372:
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.a
@@ -3283,11 +3321,11 @@ _symbol:
 	1
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L367
+	%L373
 	JSP 16,b.ic
 	27
 	JSP 16,b.n7
-%L367:
+%L373:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -3312,7 +3350,7 @@ _symbol:
 	JSP 16,b.b6
 	JSP 16,b.b3
 	JSP 16,b.f
-	%L370
+	%L374
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
@@ -3322,7 +3360,18 @@ _symbol:
 	47
 	JSP 16,b.b14
 	JSP 16,b.n7
-%L370:
+%L374:
+	JSP 16,b.ia
+	3
+	JSP 16,b.c
+	116
+	JSP 16,b.b4
+	JSP 16,b.f
+	%L375
+	JSP 16,b.ic
+	117
+	JSP 16,b.n7
+%L375:
 	JSP 16,b.ivx
 	_peeksym
 	JSP 16,b.a
@@ -3331,8 +3380,8 @@ _symbol:
 	JSP 16,b.ic
 	27
 	JSP 16,b.n7
-%L371==46
-%L372:
+%L376==46
+%L377:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3344,16 +3393,16 @@ _symbol:
 	0
 	JSP 16,b.n3
 	JSP 16,b.f
-	%L373
+	%L400
 	JSP 16,b.ic
 	46
 	JSP 16,b.n7
-%L373:
-%L374:
+%L400:
+%L401:
 	JSP 16,b.ic
 	1
 	JSP 16,b.f
-	%L375
+	%L402
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3363,7 +3412,7 @@ _symbol:
 	JSP 16,b.ix
 	_eof
 	JSP 16,b.f
-	%L376
+	%L403
 	JSP 16,b.ix
 	_err
 	JSP 16,b.n2
@@ -3375,14 +3424,14 @@ _symbol:
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L376:
+%L403:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	52
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L377
+	%L404
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3395,17 +3444,17 @@ _symbol:
 	57
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L400
+	%L405
 	JSP 16,b.ix
 	%LL40+0
 	JSP 16,b.n6
-%L400:
-%L377:
+%L405:
+%L404:
 	JSP 16,b.t
-	%L374
-%L375:
-%L401==13
+	%L401
 %L402:
+%L406==13
+%L407:
 	JSP 16,b.ivx
 	_cval
 	JSP 16,b.va
@@ -3420,22 +3469,22 @@ _symbol:
 	60
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L403
+	%L410
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
 	10
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L404
-%L403:
+	%L411
+%L410:
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
 	12
 	JSP 16,b.b1
-%L404:
-%L405:
+%L411:
+%L412:
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.a
@@ -3445,7 +3494,7 @@ _symbol:
 	13
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L406
+	%L413
 	JSP 16,b.ivx
 	_cval
 	JSP 16,b.x
@@ -3481,15 +3530,15 @@ _symbol:
 	JSP 16,b.n1
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L405
-%L406:
+	%L412
+%L413:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	56
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L407
+	%L414
 	JSP 16,b.ivx
 	_cval
 	JSP 16,b.x
@@ -3502,7 +3551,7 @@ _symbol:
 	JSP 16,b.ic
 	15
 	JSP 16,b.n7
-%L407:
+%L414:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -3512,8 +3561,8 @@ _symbol:
 	JSP 16,b.ic
 	15
 	JSP 16,b.n7
-%L410==31
-%L411:
+%L415==31
+%L416:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3525,8 +3574,8 @@ _symbol:
 	114
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L412==30
-%L413:
+%L417==30
+%L420:
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3538,8 +3587,8 @@ _symbol:
 	115
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L414==113
-%L415:
+%L421==113
+%L422:
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3552,62 +3601,62 @@ _symbol:
 	43
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L416
+	%L423
 	JSP 16,b.ic
 	100
 	JSP 16,b.n7
-%L416:
+%L423:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	53
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L417
+	%L424
 	JSP 16,b.ic
 	101
 	JSP 16,b.n7
-%L417:
+%L424:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	55
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L420
+	%L425
 	JSP 16,b.ic
 	102
 	JSP 16,b.n7
-%L420:
+%L425:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	52
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L421
+	%L426
 	JSP 16,b.ic
 	103
 	JSP 16,b.n7
-%L421:
+%L426:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	57
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L422
+	%L427
 	JSP 16,b.ic
 	104
 	JSP 16,b.n7
-%L422:
+%L427:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	74
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L423
+	%L430
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3619,14 +3668,14 @@ _symbol:
 	107
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L423:
+%L430:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	76
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L424
+	%L431
 	JSP 16,b.ix
 	_subseq
 	JSP 16,b.n2
@@ -3638,7 +3687,7 @@ _symbol:
 	111
 	JSP 16,b.n3
 	JSP 16,b.n7
-%L424:
+%L431:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
@@ -3651,7 +3700,7 @@ _symbol:
 	JSP 16,b.b4
 	JSP 16,b.b2
 	JSP 16,b.f
-	%L425
+	%L432
 	JSP 16,b.ix
 	_getchr
 	JSP 16,b.n1
@@ -3659,7 +3708,7 @@ _symbol:
 	75
 	JSP 16,b.b5
 	JSP 16,b.f
-	%L426
+	%L433
 	JSP 16,b.ix
 	_err
 	JSP 16,b.n2
@@ -3668,24 +3717,24 @@ _symbol:
 	JSP 16,b.c
 	0
 	JSP 16,b.n3
-%L426:
+%L433:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	75
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L427
+	%L434
 	JSP 16,b.ic
 	105
 	JSP 16,b.t
-	%L430
-%L427:
+	%L435
+%L434:
 	JSP 16,b.ic
 	106
-%L430:
+%L435:
 	JSP 16,b.n7
-%L425:
+%L432:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -3695,20 +3744,20 @@ _symbol:
 	JSP 16,b.ic
 	77
 	JSP 16,b.n7
-%L431==3
-%L432:
+%L436==3
+%L437:
 	JSP 16,b.ix
 	_getcc
 	JSP 16,b.n1
 	JSP 16,b.n7
-%L433==14
-%L434:
+%L440==14
+%L441:
 	JSP 16,b.iva
 	4
 	JSP 16,b.c
 	0
 	JSP 16,b.b1
-%L435:
+%L442:
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.a
@@ -3727,14 +3776,14 @@ _symbol:
 	JSP 16,b.b4
 	JSP 16,b.b2
 	JSP 16,b.f
-	%L436
+	%L443
 	JSP 16,b.ia
 	4
 	JSP 16,b.x
 	_namsiz
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L437
+	%L444
 	JSP 16,b.ix
 	_lchar
 	JSP 16,b.n2
@@ -3746,7 +3795,7 @@ _symbol:
 	JSP 16,b.a
 	3
 	JSP 16,b.n3
-%L437:
+%L444:
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -3754,16 +3803,16 @@ _symbol:
 	JSP 16,b.n1
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L435
-%L436:
-%L440:
+	%L442
+%L443:
+%L445:
 	JSP 16,b.ia
 	4
 	JSP 16,b.x
 	_namsiz
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L441
+	%L446
 	JSP 16,b.ix
 	_lchar
 	JSP 16,b.n2
@@ -3776,8 +3825,8 @@ _symbol:
 	0
 	JSP 16,b.n3
 	JSP 16,b.t
-	%L440
-%L441:
+	%L445
+%L446:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -3799,7 +3848,7 @@ _symbol:
 	1
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L442
+	%L447
 	JSP 16,b.ivx
 	_cval
 	JSP 16,b.x
@@ -3811,42 +3860,42 @@ _symbol:
 	JSP 16,b.ic
 	20
 	JSP 16,b.n7
-%L442:
+%L447:
 	JSP 16,b.ic
 	17
 	JSP 16,b.n7
 	JSP 16,b.t
 	.+36
-%L345:
+%L351:
 	16
-	%L346
-	%L347
-	%L350
-	%L351
 	%L352
 	%L353
 	%L354
 	%L355
 	%L356
 	%L357
+	%L360
 	%L361
 	%L362
-	%L364
+	%L363
 	%L365
+	%L366
+	%L370
 	%L371
-	%L372
-	%L401
-	%L402
-	%L410
-	%L411
-	%L412
-	%L413
-	%L414
+	%L376
+	%L377
+	%L406
+	%L407
 	%L415
-	%L431
-	%L432
-	%L433
-	%L434
+	%L416
+	%L417
+	%L420
+	%L421
+	%L422
+	%L436
+	%L437
+	%L440
+	%L441
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.a
@@ -3855,7 +3904,7 @@ _symbol:
 	JSP 16,b.n7
 	JSP 16,b.n11
 %LL40:
-	%L342
+	%L346
 
 _fcon:
 	.+1
@@ -3866,7 +3915,7 @@ _fcon:
 	JSP 16,b.c
 	0
 	JSP 16,b.b1
-%L443:
+%L450:
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.va
@@ -3880,14 +3929,14 @@ _fcon:
 	13
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L444
+	%L451
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	26264057000
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L445
+	%L452
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
@@ -3905,17 +3954,17 @@ _fcon:
 	JSP 16,b.iva
 	4
 	JSP 16,b.u10
-%L445:
+%L452:
 	JSP 16,b.t
-	%L443
-%L444:
+	%L450
+%L451:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	145
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L446
+	%L453
 	JSP 16,b.iva
 	6
 	JSP 16,b.va
@@ -3936,7 +3985,7 @@ _fcon:
 	55
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L447
+	%L454
 	JSP 16,b.iva
 	7
 	JSP 16,b.c
@@ -3949,24 +3998,24 @@ _fcon:
 	JSP 16,b.n1
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L450
-%L447:
+	%L455
+%L454:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	53
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L451
+	%L456
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
 	_getchr
 	JSP 16,b.n1
 	JSP 16,b.b1
-%L451:
-%L450:
-%L452:
+%L456:
+%L455:
+%L457:
 	JSP 16,b.ix
 	_ctab
 	JSP 16,b.a
@@ -3976,7 +4025,7 @@ _fcon:
 	13
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L453
+	%L460
 	JSP 16,b.iva
 	6
 	JSP 16,b.a
@@ -3998,25 +4047,25 @@ _fcon:
 	JSP 16,b.n1
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L452
-%L453:
+	%L457
+%L460:
 	JSP 16,b.iva
 	4
 	JSP 16,b.a
 	7
 	JSP 16,b.f
-	%L454
+	%L461
 	JSP 16,b.ia
 	6
 	JSP 16,b.u2
 	JSP 16,b.t
-	%L455
-%L454:
+	%L462
+%L461:
 	JSP 16,b.ia
 	6
-%L455:
+%L462:
 	JSP 16,b.b114
-%L446:
+%L453:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -4029,32 +4078,32 @@ _fcon:
 	0
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L456
+	%L463
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L456:
+%L463:
 	JSP 16,b.iva
 	5
 	JSP 16,b.c
 	0
 	JSP 16,b.b1
-%L457:
+%L464:
 	JSP 16,b.ia
 	4
 	JSP 16,b.c
 	0
 	JSP 16,b.b11
 	JSP 16,b.f
-	%L460
-%L461:
+	%L465
+%L466:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	20000000000
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L462
+	%L467
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
@@ -4064,8 +4113,8 @@ _fcon:
 	5
 	JSP 16,b.u7
 	JSP 16,b.t
-	%L461
-%L462:
+	%L466
+%L467:
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
@@ -4078,24 +4127,24 @@ _fcon:
 	4
 	JSP 16,b.u10
 	JSP 16,b.t
-	%L457
-%L460:
-%L463:
+	%L464
+%L465:
+%L470:
 	JSP 16,b.ia
 	4
 	JSP 16,b.c
 	0
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L464
-%L465:
+	%L471
+%L472:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	20000000000
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L466
+	%L473
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
@@ -4105,8 +4154,8 @@ _fcon:
 	5
 	JSP 16,b.u10
 	JSP 16,b.t
-	%L465
-%L466:
+	%L472
+%L473:
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
@@ -4119,16 +4168,16 @@ _fcon:
 	4
 	JSP 16,b.u7
 	JSP 16,b.t
-	%L463
-%L464:
-%L467:
+	%L470
+%L471:
+%L474:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	400000000
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L470
+	%L475
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
@@ -4138,16 +4187,16 @@ _fcon:
 	5
 	JSP 16,b.u10
 	JSP 16,b.t
-	%L467
-%L470:
-%L471:
+	%L474
+%L475:
+%L476:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	2000000000
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L472
+	%L477
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
@@ -4157,15 +4206,15 @@ _fcon:
 	5
 	JSP 16,b.u7
 	JSP 16,b.t
-	%L471
-%L472:
+	%L476
+%L477:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	1000000000
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L473
+	%L500
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
@@ -4180,14 +4229,14 @@ _fcon:
 	JSP 16,b.iva
 	5
 	JSP 16,b.u7
-%L473:
+%L500:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	1000000000
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L474
+	%L501
 	JSP 16,b.iva
 	2
 	JSP 16,b.c
@@ -4196,7 +4245,7 @@ _fcon:
 	JSP 16,b.iva
 	5
 	JSP 16,b.u7
-%L474:
+%L501:
 	JSP 16,b.iva
 	5
 	JSP 16,b.c
@@ -4217,7 +4266,7 @@ _fcon:
 	JSP 16,b.b11
 	JSP 16,b.b2
 	JSP 16,b.f
-	%L475
+	%L502
 	JSP 16,b.ix
 	_err
 	JSP 16,b.n2
@@ -4229,7 +4278,7 @@ _fcon:
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L475:
+%L502:
 	JSP 16,b.ia
 	5
 	JSP 16,b.c
@@ -4256,11 +4305,11 @@ _subseq:
 	2
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L476
+	%L503
 	JSP 16,b.ia
 	4
 	JSP 16,b.n7
-%L476:
+%L503:
 	JSP 16,b.ix
 	_ungetchr
 	JSP 16,b.n2
@@ -4275,7 +4324,7 @@ _subseq:
 
 _getstr:
 	.+1
-%L477:
+%L504:
 	JSP 16,b.s
 	3
 	JSP 16,b.va
@@ -4291,7 +4340,7 @@ _getstr:
 	0
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L500
+	%L505
 	JSP 16,b.ix
 	_gen1
 	JSP 16,b.n2
@@ -4301,8 +4350,8 @@ _getstr:
 	2
 	JSP 16,b.n3
 	JSP 16,b.t
-	%L477
-%L500:
+	%L504
+%L505:
 	JSP 16,b.n11
 %LL43:
 
@@ -4315,7 +4364,7 @@ _getcc:
 	JSP 16,b.c
 	0
 	JSP 16,b.b1
-%L501:
+%L506:
 	JSP 16,b.iva
 	2
 	JSP 16,b.x
@@ -4329,7 +4378,7 @@ _getcc:
 	0
 	JSP 16,b.b10
 	JSP 16,b.f
-	%L502
+	%L507
 	JSP 16,b.ivx
 	_cval
 	JSP 16,b.x
@@ -4342,8 +4391,8 @@ _getcc:
 	JSP 16,b.b14
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L501
-%L502:
+	%L506
+%L507:
 	JSP 16,b.ic
 	15
 	JSP 16,b.n7
@@ -4369,7 +4418,7 @@ _mapch:
 	JSP 16,b.b4
 	JSP 16,b.b2
 	JSP 16,b.f
-	%L503
+	%L510
 	JSP 16,b.ix
 	_err
 	JSP 16,b.n2
@@ -4387,25 +4436,25 @@ _mapch:
 	JSP 16,b.ic
 	-1
 	JSP 16,b.n7
-%L503:
+%L510:
 	JSP 16,b.ia
 	3
 	JSP 16,b.a
 	2
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L504
+	%L511
 	JSP 16,b.ic
 	-1
 	JSP 16,b.n7
-%L504:
+%L511:
 	JSP 16,b.ia
 	3
 	JSP 16,b.c
 	52
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L505
+	%L512
 	JSP 16,b.iva
 	3
 	JSP 16,b.x
@@ -4415,44 +4464,44 @@ _mapch:
 	JSP 16,b.ia
 	3
 	JSP 16,b.z
-	%L506
-%L507==60
-%L510:
-%L511==145
-%L512:
+	%L513
+%L514==60
+%L515:
+%L516==145
+%L517:
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L513==164
-%L514:
+%L520==164
+%L521:
 	JSP 16,b.ic
 	11
 	JSP 16,b.n7
-%L515==162
-%L516:
+%L522==162
+%L523:
 	JSP 16,b.ic
 	15
 	JSP 16,b.n7
-%L517==156
-%L520:
+%L524==156
+%L525:
 	JSP 16,b.ic
 	12
 	JSP 16,b.n7
 	JSP 16,b.t
 	.+14
-%L506:
+%L513:
 	5
-	%L507
-	%L510
-	%L511
-	%L512
-	%L513
 	%L514
 	%L515
 	%L516
 	%L517
 	%L520
-%L505:
+	%L521
+	%L522
+	%L523
+	%L524
+	%L525
+%L512:
 	JSP 16,b.ia
 	3
 	JSP 16,b.n7
@@ -4466,7 +4515,7 @@ _getchr:
 	JSP 16,b.x
 	_peekc
 	JSP 16,b.f
-	%L521
+	%L526
 	JSP 16,b.iva
 	2
 	JSP 16,b.x
@@ -4478,22 +4527,22 @@ _getchr:
 	0
 	JSP 16,b.b1
 	JSP 16,b.t
-	%L522
-%L521:
+	%L527
+%L526:
 	JSP 16,b.iva
 	2
 	JSP 16,b.x
 	_getchar
 	JSP 16,b.n1
 	JSP 16,b.b1
-%L522:
+%L527:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	0
 	JSP 16,b.b6
 	JSP 16,b.f
-	%L523
+	%L530
 	JSP 16,b.ivx
 	_eof
 	JSP 16,b.c
@@ -4502,18 +4551,18 @@ _getchr:
 	JSP 16,b.ic
 	0
 	JSP 16,b.n7
-%L523:
+%L530:
 	JSP 16,b.ia
 	2
 	JSP 16,b.c
 	12
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L524
+	%L531
 	JSP 16,b.ivx
 	_line
 	JSP 16,b.u7
-%L524:
+%L531:
 	JSP 16,b.ia
 	2
 	JSP 16,b.n7
@@ -4530,11 +4579,11 @@ _ungetchr:
 	12
 	JSP 16,b.b4
 	JSP 16,b.f
-	%L525
+	%L532
 	JSP 16,b.ivx
 	_line
 	JSP 16,b.u10
-%L525:
+%L532:
 	JSP 16,b.ivx
 	_peekc
 	JSP 16,b.a
@@ -4553,14 +4602,14 @@ _prtn:
 	0
 	JSP 16,b.b7
 	JSP 16,b.f
-	%L526
+	%L533
 	JSP 16,b.iva
 	2
 	JSP 16,b.a
 	2
 	JSP 16,b.u2
 	JSP 16,b.b1
-%L526:
+%L533:
 	JSP 16,b.iva
 	4
 	JSP 16,b.a
@@ -4570,7 +4619,7 @@ _prtn:
 	JSP 16,b.b20
 	JSP 16,b.b1
 	JSP 16,b.f
-	%L527
+	%L534
 	JSP 16,b.ix
 	_prtn
 	JSP 16,b.n2
@@ -4579,7 +4628,7 @@ _prtn:
 	JSP 16,b.a
 	3
 	JSP 16,b.n3
-%L527:
+%L534:
 	JSP 16,b.ix
 	_putchar
 	JSP 16,b.n2
@@ -4653,7 +4702,7 @@ _err:
 	JSP 16,b.ia
 	3
 	JSP 16,b.f
-	%L530
+	%L535
 	JSP 16,b.ix
 	_putchar
 	JSP 16,b.n2
@@ -4666,7 +4715,7 @@ _err:
 	JSP 16,b.a
 	3
 	JSP 16,b.n3
-%L530:
+%L535:
 	JSP 16,b.ix
 	_putchar
 	JSP 16,b.n2
@@ -4853,7 +4902,7 @@ _ctab:
 	6
 	377
 	7
-	377
+	116
 	14
 	377
 	14
@@ -4894,9 +4943,9 @@ _opdope:
 	0
 	0
 	0
-	42
+	44
 	2
-	42
+	44
 	2
 	0
 	0
@@ -4910,61 +4959,63 @@ _opdope:
 	6
 	15
 	15
-	42
-	42
+	44
+	44
 	0
 	13
 	22
-	24
-	26
 	26
 	30
 	30
-	30
-	30
+	32
+	32
 	32
 	32
 	34
 	34
 	36
 	36
+	40
+	40
+	40
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	13
+	43
+	43
+	43
+	43
+	43
+	43
+	43
+	43
+	43
+	43
+	43
 	36
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	13
-	41
-	41
-	41
-	41
-	41
-	41
-	41
-	41
-	41
-	41
-	41
-	34
-	34
 	36
-	36
-	26
-	26
+	40
+	40
 	30
 	30
-	30
-	30
+	32
+	32
+	32
+	32
 	0
 	20
 	16
+	24
+	13

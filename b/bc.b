@@ -114,6 +114,8 @@
 #define Sharp 75
 #define AndAnd 76
 #define OrOr 77
+#define Xor 78
+#define AXor 79
 #define Invalid 255
 ioinit() {
 	extrn argv, fout, fin;
@@ -707,6 +709,10 @@ fbuild:
 		gen1('u', os-Amp+1);
 	else if(os <= FGreater)
 		gen1('b', os-FAdd+021);
+	else if(os == Xor)
+		gen1('b', 033);
+	else if(os == AXor)
+		gen1('b', 0133);
 	goto oponst;
 
 syntax:
@@ -814,6 +820,8 @@ next:
 		c = symbol();
 		if(c >= Or & c <= Div)
 			return(c - Or + AOr);
+		if(c == Xor)
+			return(AXor);
 /*		if(peeksym >= 0) error("OVERWRITING peeked symbol (%o %o)", peeksym, c); */
 		peeksym = c;
 		return(Assign);
@@ -1126,7 +1134,7 @@ ctab[128]
 	Invalid, Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
 	Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
 	Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
-	Letter,  Letter,  Letter,  LBrack,  Invalid, RBrack,  Invalid, Letter,
+	Letter,  Letter,  Letter,  LBrack,  Invalid, RBrack,  Xor,     Letter,
 	Invalid, Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
 	Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
 	Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,  Letter,
@@ -1138,9 +1146,9 @@ opdope[]
 	000,	/* Space */
 	000,	/* DQuote  ---- unused*/
 	000,	/* SQuote */
-	042,	/* LParen */
+	044,	/* LParen */
 	002,	/* RParen */
-	042,	/* LBrack */
+	044,	/* LBrack */
 	002,	/* RBrack */
 	000,	/* LBrace */
 	000,	/* RBrace */
@@ -1154,25 +1162,25 @@ opdope[]
 	006,	/* Comma */
 	015,	/* Colon */
 	015,	/* Quest */
-	042,	/* Call */
-	042,	/* MCall */
+	044,	/* Call */
+	044,	/* MCall */
 	000,	/* Vector */
 	013,	/* Assign */
 	022,	/* Or */
-	024,	/* And */
-	026,	/* Eq */
-	026,	/* Neq */
-	030,	/* Leq */
-	030,	/* Less */
-	030,	/* Geq */
-	030,	/* Greater */
-	032,	/* RShift */
-	032,	/* LShift */
-	034,	/* Plus */
-	034,	/* Minus */
-	036,	/* Mod */
-	036,	/* Times */
-	036,	/* Div */
+	026,	/* And */
+	030,	/* Eq */
+	030,	/* Neq */
+	032,	/* Leq */
+	032,	/* Less */
+	032,	/* Geq */
+	032,	/* Greater */
+	034,	/* RShift */
+	034,	/* LShift */
+	036,	/* Plus */
+	036,	/* Minus */
+	040,	/* Mod */
+	040,	/* Times */
+	040,	/* Div */
 	013,	/* AOr */
 	013,	/* AAnd */
 	013,	/* AEq */
@@ -1188,29 +1196,31 @@ opdope[]
 	013,	/* AMod */
 	013,	/* ATimes */
 	013,	/* ADiv */
-	041,	/* Amp */
-	041,	/* Neg */
-	041,	/* Star */
-	041,	/* Not */
-	041,	/* Preinc */
-	041,	/* Predec */
-	041,	/* Postinc */
-	041,	/* Postdec */
-	041,	/* FNeg */
-	041,	/* ItoF */
-	041,	/* FtoI */
-	034,	/* FAdd */
-	034,	/* FSub */
-	036,	/* FMul */
-	036,	/* FDiv */
-	026,	/* FEq */
-	026,	/* FNeq */
-	030,	/* FLeq */
-	030,	/* FLess */
-	030,	/* FGeq */
-	030,	/* FGreater */
+	043,	/* Amp */
+	043,	/* Neg */
+	043,	/* Star */
+	043,	/* Not */
+	043,	/* Preinc */
+	043,	/* Predec */
+	043,	/* Postinc */
+	043,	/* Postdec */
+	043,	/* FNeg */
+	043,	/* ItoF */
+	043,	/* FtoI */
+	036,	/* FAdd */
+	036,	/* FSub */
+	040,	/* FMul */
+	040,	/* FDiv */
+	030,	/* FEq */
+	030,	/* FNeq */
+	032,	/* FLeq */
+	032,	/* FLess */
+	032,	/* FGeq */
+	032,	/* FGreater */
 	000,	/* Sharp */
 	020,	/* AndAnd */
-	016	/* OrOr */
+	016,	/* OrOr */
+	024,	/* Xor */
+	013	/* AXor */
 ;
 

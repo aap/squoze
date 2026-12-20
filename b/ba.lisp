@@ -195,6 +195,7 @@
       (case n
         (2 (op 'ior 'iori))
         (3 (op 'and 'andi))
+        (#o33 (op 'xor 'xori))
         ((4 5 6 7 8 9) (op (compare n nil) (compare n t)) (ins 'tdza r r) (ins 'movei r 1))
         (#o12 (cond (imm (ins 'ash r (- (second opd))))
                     (t (reg (1+ r)) (apply #'ins 'movn (1+ r) opd) (ins 'ash r 0 (1+ r)))))

@@ -39,4 +39,15 @@ main() {
 		printf("precedence: && before ||, both below == and >*n");
 	printf("%d*n", 1 || 0 && 0);
 	printf("%d*n", a = 2 && 3 ? 7 : 8);
+
+	/* ^: one or the other and not both */
+	printf("%o %o %o*n", 014 ^ 012, 0777 ^ 0707 ^ 07, (1 | 2) ^ (3 & 1));
+	a = 0123456;
+	n = 0654321;
+	a = a ^ n; n = a ^ n; a = a ^ n;
+	printf("%o %o*n", a, n);
+	/* between | and &, as in C; and as an assignment */
+	printf("%o %o*n", 1 | 2 ^ 3 & 1, 6 & 5 ^ 1 | 010);
+	a =^ n; n =^ a; a =^ n;
+	printf("%o %o*n", a, n);
 }
