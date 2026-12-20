@@ -40,6 +40,32 @@ table says so: `BO: B P3/`).  A form that is two things, like REGAM,
 future and subjunctive, comes back as two numbers, where an
 instruction's name never does.
 
+## In assembly, with DDT's own
+
+`latin.midas` and `pdp6.midas` are the same two tables as programs in
+MIDAS, each with the macros `BARF` and `HACK` and the decoding routine
+`DEC` as they stand in DDT's source; only the Latin table is new.  The
+garden's MIDAS assembles them.
+
+    hack/latin                the eight tenses of the four verbs
+    hack/latin 222            REGET
+    hack/latin regam          220 620
+    hack/pdp6                 the instructions, group by group
+    hack/pdp6 515             HRLZI
+
+Both are also documents to read in DDT: `ddt hack/latin`, `toc$G`,
+then `fut$G` for a tense, and `how$G` to walk one form through the
+decoder a byte at a time.  `pdp6.midas` shows the instructions in the
+groups of aap's notes, each with its pattern of bits above its names:
+
+    FWT  FULL WORD   MOV[ESNM][IMS]?
+      010 00X XYY   XX WHICH, YY WHERE TO
+    200  MOVE    MOVEI   MOVEM   MOVES
+    204  MOVS    MOVSI   MOVSM   MOVSS
+
+Finding the number of a name is done there by trying all thousand,
+which DDT does more cleverly.
+
 ## What does not fit
 
 - A name is letters A to Z and nothing else: no space, so nothing of

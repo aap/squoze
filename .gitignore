@@ -38,3 +38,6 @@ hack/hack
 lds1/page
 midas/test.bin
 midas/its/out/
+hack/latin
+hack/pdp6
+hack/*.bin

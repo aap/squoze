@@ -2524,13 +2524,15 @@ loadsblk(FILE *f, FILE *syms)
 	if(i < nw)
 		start = w[i++] & RT;
 	/* the symbols: a block for address 0, names and values in pairs */
-	if(syms && i < nw && (w[i] & SGN)) {
+	/* MIDAS writes them a few to a block, STINK all in one */
+	while(syms && i < nw && (w[i] & SGN) && w[i] != FW) {
 		cnt = 01000000 - (w[i]>>18);
 		for(k = 0; k + 1 < cnt && i + 2 + k < nw; k += 2) {
 			unsquoze(w[i + 1 + k], name);
 			if(name[0] && (w[i + 1 + k]>>32) != 0)	/* no flags: a program's name */
 				fprintf(syms, " 10 %s %llo\n", name, (unsigned long long)(w[i + 2 + k] & RT));
 		}
+		i += cnt + 2;
 	}
 	return start;
 }

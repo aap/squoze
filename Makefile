@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack hack/latin hack/pdp6
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -52,6 +52,13 @@ raster/term: raster/term.b raster/raster.b raster/font.b run10 tools
 hack/hack: hack/hack.b run10 tools
 	b/bcc -o hack/hack hack/hack.b
 
+# The same in assembly, with DDT's own macros and decoder, assembled by
+# the garden's MIDAS: Latin, and the PDP-6's instructions by group.
+hack/latin hack/pdp6: hack/%: hack/%.midas midas/midas run10
+	midas/midas $< $@.bin >/dev/null
+	(printf '#!/usr/bin/env run10\n'; cat $@.bin) > $@ && chmod +x $@
+	./run10 -Y $@.bin > $@.sym
+
 # DDT in the garden: a debugger that is a program here (b/prog/uddt.b).
 uddt: b/prog/uddt.b run10 tools
 	b/bcc -o uddt b/prog/uddt.b
@@ -79,6 +86,7 @@ test: all
 	midas/midas midas/test.mid midas/test.bin >/dev/null && cmp midas/test.bin midas/test.out && ./run10 -D midas/test.bin 2>/dev/null | grep -q '^102 254000000100' && echo midas ok
 	@./run10 -n -a -f -T 1 lds1/page 2>&1 | awk '/of text/ { s = $$5 } /refreshes/ { if(s == 79 && $$3 > 30000) print "page ok"; else { print "page FAILED:", s, $$0; exit 1 } }'
 	(./run10 hack/hack hack/pdp6.hack < hack/test.in; ./run10 hack/hack hack/latin.hack < hack/latin.in) | cmp - hack/test.out && echo hack ok
+	(hack/latin; hack/latin 222; hack/latin regam; hack/pdp6; hack/pdp6 515; hack/pdp6 pushj) | cmp - hack/midas.out && echo "latin ok"
 	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
 	@cd meta && ./vc parabola.v1 && ./parabola | cmp - parabola.out && \
 	./vc determinant.v2 && ./determinant < determinant.in | cmp - determinant.out && echo "valgol ok"; \
@@ -93,5 +101,5 @@ test: all
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack hack/latin hack/pdp6 hack/*.bin *.sym */*.sym
 	$(MAKE) -s -C b clean
