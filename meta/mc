@@ -1,0 +1,13 @@
+#!/bin/sh
+# mc name.m2    make a compiler from its description in META II.
+#
+# The description is compiled by the META II compiler (meta2, itself made
+# this way from meta2.m2) into orders for the META II machine, name.s,
+# and those are assembled with the machine, m2mach.s, into name: a program
+# that reads the language described and writes what the description
+# says to write.
+HERE=$(dirname "$(readlink -f "$0")")
+[ $# -eq 1 ] || { echo "usage: mc name.m2" >&2; exit 2; }
+n=${1%.m2}
+$HERE/../run10 $HERE/meta2 < $1 > $n.s || { rm -f $n.s; exit 1; }
+$HERE/../run10 $HERE/../b/lib/as10 $n $HERE/m2mach.s $n.s

@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -48,14 +48,34 @@ raster/term: raster/term.b raster/raster.b raster/font.b run10 tools
 sh: b/prog/sh.b run10 tools
 	b/bcc -o sh b/prog/sh.b
 
+# META II: the compiler of compilers, compiled by itself (meta/README.md).
+meta/meta2: meta/m2mach.s meta/meta2.s run10 tools
+	./run10 b/lib/as10 meta/meta2 meta/m2mach.s meta/meta2.s
+
+# The lambda machine, with its tour for DDT in front of it.
+lambda/lambda: lambda/tour.asm lambda/lambda.asm run10 tools
+	./run10 b/lib/as10 lambda/lambda lambda/tour.asm lambda/lambda.asm
+
+# A lambda term as a picture.
+lambda/diagram: lambda/diagram.b raster/raster.b raster/font.b run10 tools
+	b/bcc -o lambda/diagram lambda/diagram.b raster/raster.b raster/font.b
+
 test: all
 	./run10 hakmem/hakmem | cmp - hakmem/hakmem.out && echo hakmem ok
 	./run10 cores/cores 2>&1 | cmp - cores/cores.out && echo cores ok
+	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
+	@cd meta && ./vc parabola.v1 && ./parabola | cmp - parabola.out && \
+	./vc determinant.v2 && ./determinant < determinant.in | cmp - determinant.out && echo "valgol ok"; \
+	r=$$?; rm -f valgol1 valgol2 valgol?.s valgol?.sym parabola parabola.s parabola.sym determinant determinant.s determinant.sym; exit $$r
+	@cd meta && ./mc blc.m2 && ../run10 blc < invert.l > invert.blc && ../run10 blc < reverse.l > reverse.blc && \
+	test "`echo 110100 | ../run10 ../lambda/lambda invert.blc`" = 001011 && \
+	test "`echo 1101000 | ../run10 ../lambda/lambda reverse.blc`" = 0001011 && echo "blc ok"; \
+	r=$$?; rm -f blc blc.s blc.sym invert.blc reverse.blc; exit $$r
 	@./run10 -n -f -T 1 lds1/cube 2>&1 | awk '{ if($$1 >= 20 && $$3 >= 12*$$1) print "lds1 ok"; else { print "lds1 FAILED:", $$0; exit 1 } }'
 	[ "`echo 1101000 | lambda/lambda lambda/reverse.blc`" = 0001011 ] && [ "`echo 110100 | lambda/lambda lambda/invert.blc`" = 001011 ] && echo lambda ok
 	$(MAKE) -s -C b selfhost
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram *.sym */*.sym
 	$(MAKE) -s -C b clean

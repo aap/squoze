@@ -1,0 +1,213 @@
+	ADR $PROGRAM
+$OUT1:
+	TST [ASCIZ '*1']
+	BF %1
+	CL [ASCIZ 'GN1']
+	OUT
+%1:
+	BT %2
+	TST [ASCIZ '*2']
+	BF %3
+	CL [ASCIZ 'GN2']
+	OUT
+%3:
+	BT %2
+	TST [ASCIZ '*']
+	BF %4
+	CL [ASCIZ 'CI']
+	OUT
+%4:
+	BT %2
+	SR
+	BF %5
+	CL [ASCIZ 'CL [ASCIZ ']
+	CI
+	CL [ASCIZ ']']
+	OUT
+%5:
+%2:
+	R
+$OUTPUT:
+	TST [ASCIZ '.OUT']
+	BF %6
+	TST [ASCIZ '(']
+	BE
+%7:
+	CLL $OUT1
+	BT %7
+	SET
+	BE
+	TST [ASCIZ ')']
+	BE
+%6:
+	BT %8
+	TST [ASCIZ '.LABEL']
+	BF %9
+	CL [ASCIZ 'LB']
+	OUT
+	CLL $OUT1
+	BE
+%9:
+%8:
+	BF %10
+	CL [ASCIZ 'OUT']
+	OUT
+%10:
+%11:
+	R
+$EX3:
+	ID
+	BF %12
+	CL [ASCIZ 'CLL ']
+	CI
+	OUT
+%12:
+	BT %13
+	SR
+	BF %14
+	CL [ASCIZ 'TST [ASCIZ ']
+	CI
+	CL [ASCIZ ']']
+	OUT
+%14:
+	BT %13
+	TST [ASCIZ '.ID']
+	BF %15
+	CL [ASCIZ 'ID']
+	OUT
+%15:
+	BT %13
+	TST [ASCIZ '.NUMBER']
+	BF %16
+	CL [ASCIZ 'NUM']
+	OUT
+%16:
+	BT %13
+	TST [ASCIZ '.STRING']
+	BF %17
+	CL [ASCIZ 'SR']
+	OUT
+%17:
+	BT %13
+	TST [ASCIZ '(']
+	BF %18
+	CLL $EX1
+	BE
+	TST [ASCIZ ')']
+	BE
+%18:
+	BT %13
+	TST [ASCIZ '.EMPTY']
+	BF %19
+	CL [ASCIZ 'SET']
+	OUT
+%19:
+	BT %13
+	TST [ASCIZ '$']
+	BF %20
+	LB
+	GN1
+	OUT
+	CLL $EX3
+	BE
+	CL [ASCIZ 'BT ']
+	GN1
+	OUT
+	CL [ASCIZ 'SET']
+	OUT
+%20:
+%13:
+	R
+$EX2:
+	CLL $EX3
+	BF %21
+	CL [ASCIZ 'BF ']
+	GN1
+	OUT
+%21:
+	BT %22
+	CLL $OUTPUT
+	BF %23
+%23:
+%22:
+	BF %24
+%25:
+	CLL $EX3
+	BF %26
+	CL [ASCIZ 'BE']
+	OUT
+%26:
+	BT %27
+	CLL $OUTPUT
+	BF %28
+%28:
+%27:
+	BT %25
+	SET
+	BE
+	LB
+	GN1
+	OUT
+%24:
+%29:
+	R
+$EX1:
+	CLL $EX2
+	BF %30
+%31:
+	TST [ASCIZ '/']
+	BF %32
+	CL [ASCIZ 'BT ']
+	GN1
+	OUT
+	CLL $EX2
+	BE
+%32:
+%33:
+	BT %31
+	SET
+	BE
+	LB
+	GN1
+	OUT
+%30:
+%34:
+	R
+$ST:
+	ID
+	BF %35
+	LB
+	CI
+	OUT
+	TST [ASCIZ '=']
+	BE
+	CLL $EX1
+	BE
+	TST [ASCIZ '.,']
+	BE
+	CL [ASCIZ 'R']
+	OUT
+%35:
+%36:
+	R
+$PROGRAM:
+	TST [ASCIZ '.SYNTAX']
+	BF %37
+	ID
+	BE
+	CL [ASCIZ 'ADR ']
+	CI
+	OUT
+%38:
+	CLL $ST
+	BT %38
+	SET
+	BE
+	TST [ASCIZ '.END']
+	BE
+	CL [ASCIZ 'END']
+	OUT
+%37:
+%39:
+	R
+	END

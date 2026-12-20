@@ -1,0 +1,18 @@
+#!/bin/sh
+# vc prog.v1     compile a VALGOL I program, or with .v2 a VALGOL II
+# vc prog.v2     one, into prog, something to run.
+#
+# The compiler (valgol1 or valgol2) is made from its description by mc
+# if it is not there; what it writes, prog.s, is assembled with the
+# language's machine, v1mach.s or v2mach.s.
+HERE=$(dirname "$(readlink -f "$0")")
+[ $# -eq 1 ] || { echo "usage: vc prog.v1 or prog.v2" >&2; exit 2; }
+case $1 in
+*.v1) v=1;;
+*.v2) v=2;;
+*) echo "vc: $1: neither .v1 nor .v2" >&2; exit 2;;
+esac
+n=${1%.v?}
+[ -x $HERE/valgol$v ] || (cd $HERE && ./mc valgol$v.m2) || exit 1
+$HERE/../run10 $HERE/valgol$v < $1 > $n.s || { rm -f $n.s; exit 1; }
+$HERE/../run10 $HERE/../b/lib/as10 $n $HERE/v${v}mach.s $n.s

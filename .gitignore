@@ -19,3 +19,16 @@ b/prog/*
 !b/prog/*.out
 __pycache__/
 *.swp
+meta/meta2
+meta/valgol1
+meta/valgol1.s
+meta/parabola
+meta/parabola.s
+/bench
+meta/blc
+meta/blc.s
+lambda/diagram
+meta/valgol2
+meta/valgol2.s
+meta/determinant
+meta/determinant.s
