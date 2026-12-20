@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -41,6 +41,12 @@ raster/blocks: raster/blocks.b run10 tools
 	b/bcc -o raster/blocks raster/blocks.b
 raster/type: raster/type.b raster/raster.b raster/font.b run10 tools
 	b/bcc -o raster/type raster/type.b raster/raster.b raster/font.b
+raster/term: raster/term.b raster/raster.b raster/font.b run10 tools
+	b/bcc -o raster/term raster/term.b raster/raster.b raster/font.b
+
+# A shell: a line is a program and its arguments.  raster/term sh
+sh: b/prog/sh.b run10 tools
+	b/bcc -o sh b/prog/sh.b
 
 test: all
 	./run10 hakmem/hakmem | cmp - hakmem/hakmem.out && echo hakmem ok
@@ -51,5 +57,5 @@ test: all
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube raster/sketch raster/image raster/blocks raster/type raster/term sh *.sym */*.sym
 	$(MAKE) -s -C b clean

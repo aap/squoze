@@ -38,10 +38,13 @@ hasinput(int fd)
 	return select(fd+1, &fds, NULL, NULL, &timeout) > 0;
 }
 
+unsigned int coresize(void);
+
 void
 deposit(hword a, word w)
 {
-	if(a < 01000000) mem[a] = w & FW;
+	if(a < coresize()) mem[a] = w & FW;
+	else if(a < 01000000) ;	/* the core has not got that much */
 	else if(a == APR_PC) pc = w & RT;
 	else if(a == APR_FLAGS) flags = w & RT;
 }
@@ -49,7 +52,8 @@ deposit(hword a, word w)
 word
 examine(hword a)
 {
-	if(a < 01000000) return mem[a];
+	if(a < coresize()) return mem[a];
+	if(a < 01000000) return 0;
 	if(a == APR_PC) return pc;
 	if(a == APR_FLAGS) return flags;
 	return 0;

@@ -182,6 +182,49 @@ _mouse:	.+1
 	JFCL 0,0
 	JRST b.n11
 
+; shift(n): the first n arguments belong to us; a program we start
+; sees the rest as its own.
+_shift:	.+1
+	.CALL [	SETZ
+		SIXBIT /SHIFT/
+		SETZ 2(sp) ]
+	JFCL 0,0
+	JRST b.n11
+
+; spawnw(n): a core of n words, and our channel to it.  spawn() makes
+; a whole one.
+_spawnw:	.+1
+	MOVE b,2(sp)
+	.SPAWN a,(b)
+	JRST reterr
+	JRST reta
+
+; finish(ch): that is all we have to say on ch for now.  The other end's
+; next read finds nothing, as at the end of a file.
+_finish:	.+1
+	.CALL [	SETZ
+		SIXBIT /END/
+		SETZ 2(sp) ]
+	JFCL 0,0
+	JRST b.n11
+
+; args(s): the line s is the arguments of the cores we make from now
+; on, the first word the program's name.
+_args:	.+1
+	MOVE b,2(sp)
+	HRLI b,440700
+	MOVE c,pathp
+args1:	ILDB a,b
+	CAIN a,4
+	MOVEI a,0
+	IDPB a,c
+	JUMPN a,args1
+	.CALL [	SETZ
+		SIXBIT /ARGS/
+		SETZ pathp ]
+	JFCL 0,0
+	JRST b.n11
+
 ; Cores and channels.
 ; spawn(): a new core; the channel to it.  join(a, b): the channels a
 ; and b made one, between whatever is at their other ends.  wait(v, n):

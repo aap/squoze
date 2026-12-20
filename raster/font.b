@@ -99,14 +99,35 @@ font[]
 	06010101010, 061010101060, 00,	/* } */
 	022524400, 00, 00;	/* ~ */
 
-/* a character of the font (font.b), its top left at x, y; and a string */
+/* a character of the font, its top left at x, y.  Lit points (c of 1)
+   go in a line at a time: six bits into the word, or into two when
+   the line lies across the end of one; the low four bits of a word
+   are not points. */
 rchar(x, y, ch, c) {
-	extrn font;
-	auto r, i, w, b;
+	extrn font, rasv, rasw, rash, raswpl;
+	auto r, i, b, p, s, g;
 	if(ch < 040 || ch > 0176) ch = 040;
+	g = font + (ch - 040)*3;
+	if(c == 1 && x >= 0 && x + 6 <= rasw && y >= 0 && y + 13 <= rash) {
+		p = rasv + y*raswpl + (x >> 5);
+		s = 30 - (x & 31);
+		r = 0;
+		while(r < 13) {
+			b = (g[r/6] >> (30 - 6*(r%6))) & 077;
+			if(s >= 4)
+				*p = *p | (b << s);
+			else {
+				*p = *p | ((b >> (4 - s)) << 4);
+				p[1] = p[1] | ((b << (32 + s)) & 0777777777760);
+			}
+			p = p + raswpl;
+			r++;
+		}
+		return;
+	}
 	r = 0;
 	while(r < 13) {
-		b = (font[(ch - 040)*3 + r/6] >> (30 - 6*(r%6))) & 077;
+		b = (g[r/6] >> (30 - 6*(r%6))) & 077;
 		i = 0;
 		while(i < 6) {
 			if(b & (040 >> i)) plot(x + i, y + r, c);

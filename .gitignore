@@ -8,6 +8,8 @@ raster/sketch
 raster/image
 raster/blocks
 raster/type
+raster/term
+/sh
 *.sym
 b/lib/
 b/gen[123]/

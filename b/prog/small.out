@@ -1,0 +1,4 @@
+2 3 5 7 11 13 ?core 8: no memory at 1000, it has 1000 words; at PC 000023
+
+the small core took 3 words of 3 and is gone
+17 19 23 29 

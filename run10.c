@@ -17,6 +17,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <poll.h>
+#include <signal.h>
+#include <setjmp.h>
+#include <sys/mman.h>
 #include <time.h>
 #include "lds1/lds1.h"
 #include "screen.h"
@@ -181,6 +184,7 @@ struct End {
 	Core *core;
 	End *peer;		/* nil once the other end is gone */
 	int refs;		/* how many descriptors of the core mean it */
+	int mark;		/* it has said that this is the end, for now */
 };
 
 typedef struct Fd Fd;
@@ -196,6 +200,12 @@ struct Core {
 	uint32_t pc, flags;
 	int state;
 	int stopped, halted, exitcode;
+	int argoff;		/* how many of the arguments are not its own */
+	char **argv;		/* its arguments, if they are not the host's */
+	int argc;
+	char **kidargv;		/* and those of the cores it makes next */
+	int kidargc;
+	uint32_t size;		/* how many words it has */
 	Fd fd[NFD];
 	/* what it waits for: to read ('r') or write ('w') at an end, with the
 	 * call's accumulator, so that the other side can serve itself; or
@@ -311,21 +321,58 @@ switchto(Core *c)
 	exitcode = c->exitcode;
 }
 
+/*
+ * A core's memory.  The whole of it is always there to be addressed,
+ * but the host gives real memory only to what is touched, and a core
+ * can be made with fewer words than a moby: what lies beyond them is
+ * closed, and a reference to it ends the core (fault(), below).
+ * The size is in pages of 1000 (octal) words.
+ */
+enum { MOBY = 01000000 };
+
+static W*
+coremem(void)
+{
+	void *m = mmap(NULL, MOBY*sizeof(W), PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+
+	if(m == MAP_FAILED) {
+		perror("memory for a core");
+		exit(1);
+	}
+	return m;
+}
+
+static void
+setsize(Core *c, uint32_t n)
+{
+	if(n == 0 || n > MOBY)
+		n = MOBY;
+	n = (n + 0777) & ~0777;
+	mprotect(c->m, MOBY*sizeof(W), PROT_READ|PROT_WRITE);
+	if(n < MOBY)
+		mprotect(c->m + n, (MOBY - n)*sizeof(W), PROT_NONE);
+	c->size = n;
+}
+
+uint32_t coresize(void) { return cur ? cur->size : MOBY; }
+static void initfault(void);
+
 static Core*
 newcore(void)
 {
 	Core *c;
-
 	int i;
 
 	/* a core that is done can be had again */
 	for(i = 1; i < ncores; i++)
 		if(cores[i]->state == C_DEAD && i != focus && cores[i] != dpcore) {
+			W *m;
 			c = cores[i];
-			W *m = c->m;
-			memset(m, 0, 01000000*sizeof(W));
+			m = c->m;
 			memset(c, 0, sizeof(Core));
 			c->m = m;
+			setsize(c, MOBY);
+			madvise(m, MOBY*sizeof(W), MADV_DONTNEED);	/* zeros again */
 			c->id = i;
 			c->flags = F_USER;
 			return c;
@@ -333,7 +380,8 @@ newcore(void)
 	if(ncores == NCORE)
 		return NULL;
 	c = calloc(1, sizeof(Core));
-	c->m = calloc(01000000, sizeof(W));
+	c->m = coremem();
+	c->size = MOBY;
 	c->id = ncores;
 	c->flags = F_USER;
 	cores[ncores++] = c;
@@ -390,12 +438,13 @@ initcores(void)
 	Core *c;
 	int i;
 
+	initfault();
 	while(ncores > 0) {
 		c = cores[--ncores];
 		for(i = 0; i < NFD; i++)
 			if(c->fd[i].type == FD_HOST && c->fd[i].host > 2)
 				close(c->fd[i].host);
-		free(c->m);
+		munmap(c->m, MOBY*sizeof(W));
 		free(c);
 	}
 	cur = NULL;
@@ -451,7 +500,7 @@ chanready(End *e)
 {
 	End *p = e->peer;
 
-	return p == NULL || p->core->state == C_WAIT && p->core->wend == p && p->core->wdir == 'w';
+	return p == NULL || p->mark || p->core->state == C_WAIT && p->core->wend == p && p->core->wdir == 'w';
 }
 
 /* the count of a transfer */
@@ -569,7 +618,11 @@ chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
 	e = f->end;
 	if(mode != M_WORD && todo(*c, mode) == 0)
 		return 1;
-	if((p = e->peer) == NULL) {
+	if((p = e->peer) != NULL && dir == 'r' && p->mark) {
+		p->mark = 0;		/* it said: that is all, for now */
+		return mode == M_WORD ? 2 : 1;
+	}
+	if(p == NULL) {
 		if(dir == 'r')
 			return mode == M_WORD ? 2 : 1;	/* the other end is gone */
 		errno = EPIPE;
@@ -595,8 +648,8 @@ chanio(int dir, W ch, uint32_t bpa, uint32_t cna, int mode)
 	}
 	cur->wend = e;
 	cur->wdir = dir;
-	if(dir == 'w' && k->state == C_WAIT && k->wdir == 'a')
-		wake(k);	/* it waits for any of several */
+	if(k->state == C_WAIT && k->wdir == 'a')
+		wake(k);	/* it waits for any of several, to read or to write */
 	return 0;
 }
 
@@ -628,7 +681,7 @@ sysopen(char *path, W mode)
 
 /* a new core, empty but for the loader, and a channel to it */
 static int
-sysspawn(void)
+sysspawn(uint32_t size)
 {
 	End *e, *e2;
 	Core *k;
@@ -649,6 +702,15 @@ sysspawn(void)
 	k->fd[0].end = k->fd[1].end = e2;
 	k->fd[2].type = FD_HOST;
 	k->fd[2].host = 2;
+	setsize(k, size);
+	if(cur->kidargv) {
+		k->argv = cur->kidargv;
+		k->argc = cur->kidargc;
+	} else {
+		k->argv = cur->argv;
+		k->argc = cur->argc;
+		k->argoff = cur->argoff;
+	}
 	memcpy(k->m + 020, rim, sizeof rim);
 	k->pc = 020;
 	return j;
@@ -677,6 +739,15 @@ sysjoin(W a, W b)
 
 /* The place in a list of n channels at la of the first that can be
  * read without waiting; -2 if the core has to wait, -1 errno. */
+/* a write would go through, or find nobody there to wait for */
+static int
+chantakes(End *e)
+{
+	End *p = e->peer;
+
+	return p == NULL || p->core->state == C_WAIT && p->core->wend == p && p->core->wdir == 'r';
+}
+
 static int
 syswait(uint32_t la, W n)
 {
@@ -685,6 +756,15 @@ syswait(uint32_t la, W n)
 
 	for(i = 0; i < n; i++) {
 		d = mem[(la + i) & RT];
+		if(d & SGN) {
+			/* with the sign: when it can be written, which is when
+			 * the other end waits to read; the host always takes */
+			d &= RT;
+			if(d >= NFD || (f = &cur->fd[d])->type == FD_FREE) { errno = EBADF; return -1; }
+			if(f->type == FD_HOST || chantakes(f->end))
+				return i;
+			continue;
+		}
 		if(d >= NFD || (f = &cur->fd[d])->type == FD_FREE) { errno = EBADF; return -1; }
 		if(f->type == FD_HOST ? hostready(f->host) : chanready(f->end))
 			return i;
@@ -835,7 +915,7 @@ call(uint32_t blk)
 			r = -1;
 		else {
 			n = d == 1 ? (W)((w+31)/32)*h : d == 9 ? (W)((w+3)/4)*h : (W)((w+2)/3)*((h+2)/3);
-			if(a + n > 01000000)
+			if(a + n > cur->size)
 				r = -1;
 			else {
 				rascore = cur;
@@ -857,14 +937,50 @@ call(uint32_t blk)
 			waitcall();
 			return;
 		}
+	} else if(name == sixbit("END") && nin >= 1) {
+		/* that is all we have to say on this channel, for now: the
+		 * other end's next read comes back with nothing, as at the
+		 * end of a file, and after that the channel is as it was */
+		Fd *f;
+		if(in[0] >= NFD || (f = &cur->fd[in[0]])->type == FD_FREE) {
+			errno = EBADF;
+			r = -1;
+		} else if(f->type == FD_CHAN && f->end->peer) {
+			f->end->mark = 1;
+			wake(f->end->peer->core);
+		}
+	} else if(name == sixbit("ARGS") && nin >= 1) {
+		/* a line of words: the arguments of the cores made from now
+		 * on, the first of them the program's name */
+		char buf[1024], *t, **av;
+		W bp = in[0];
+		int n = 0;
+		for(i = 0; i < (int)sizeof buf - 1; i++) {
+			bp = ibp(bp);
+			if((buf[i] = ldb(bp) & 0177) == 0)
+				break;
+		}
+		buf[i] = 0;
+		av = calloc(64, sizeof(char*));
+		for(t = strtok(buf, " \t\n"); t && n < 63; t = strtok(NULL, " \t\n"))
+			av[n++] = strdup(t);
+		cur->kidargv = av;
+		cur->kidargc = n;
+	} else if(name == sixbit("SHIFT") && nin >= 1) {
+		/* the first n arguments are not ours any more, nor those of
+		 * the cores we make: a program that runs another gives it
+		 * the rest */
+		cur->argoff += in[0];
 	} else if(name == sixbit("ARG") && nin >= 3) {
-		if((int)in[0] >= hostargc)
+		char **av = cur->argv ? cur->argv : hostargv;
+		int n = in[0] + cur->argoff;
+		if(n >= (cur->argv ? cur->argc : hostargc))
 			r = -1;
 		else {
 			W bp = in[1];
-			for(i = 0; i < (int)in[2] && hostargv[in[0]][i]; i++) {
+			for(i = 0; i < (int)in[2] && av[n][i]; i++) {
 				bp = ibp(bp);
-				dpb(bp, hostargv[in[0]][i]);
+				dpb(bp, av[n][i]);
 			}
 			if(ina[1]) mem[ina[1]] = bp;	/* the pointer moves along */
 			if(nout > 0) mem[out[0]] = i;
@@ -913,7 +1029,7 @@ uuo(int op, int ac, uint32_t ea)
 		call(ea);
 		return;
 	case U_SPAWN:
-		if((r = sysspawn()) >= 0) {
+		if((r = sysspawn(ea)) >= 0) {
 			AC(ac) = r;
 			pc = (pc+1) & RT;
 		}
@@ -938,14 +1054,60 @@ uuo(int op, int ac, uint32_t ea)
 	}
 }
 
+/* A core has touched memory it has not got.  The signal comes in the
+ * middle of an instruction; we leave it there and end the core. */
+static sigjmp_buf faultjmp;
+static volatile int inslice;
+static volatile uint32_t faultaddr;
+
+static void
+fault(int sig, siginfo_t *si, void *x)
+{
+	W *a = si->si_addr;
+
+	(void)x;
+	if(inslice && cur && a >= cur->m && a < cur->m + MOBY) {
+		faultaddr = a - cur->m;
+		siglongjmp(faultjmp, 1);
+	}
+	signal(sig, SIG_DFL);	/* it is ours: let it happen again */
+}
+
+static void
+initfault(void)
+{
+	struct sigaction sa;
+
+	memset(&sa, 0, sizeof sa);
+	sa.sa_sigaction = fault;
+	sa.sa_flags = SA_SIGINFO;
+	sigaction(SIGSEGV, &sa, NULL);
+}
+
 /* Let a core run for a while.  Says how many instructions it did. */
 static int
 slice(Core *c, int n)
 {
 	W inst;
-	int done = 0;
+	volatile int done = 0;
 
 	switchto(c);
+	if(sigsetjmp(faultjmp, 1)) {
+		inslice = 0;
+		fflush(stdout);
+		fprintf(stderr, "?core %d: no memory at %o, it has %o words; at PC %06o\n",
+			c->id, (unsigned)faultaddr, c->size, (unsigned)((pc-1) & RT));
+		if(quiet) {
+			pc = (pc-1) & RT;
+			c->state = C_HALT;	/* DDT can look at it */
+		} else {
+			if(c->id == 0)
+				exitcode = 1;
+			endcore(c);
+		}
+		return done;
+	}
+	inslice = 1;
 	while(n-- > 0 && c->state == C_RUN && !stopped) {
 		inst = mem[pc];
 		pc = (pc+1) & RT;
@@ -957,6 +1119,7 @@ slice(Core *c, int n)
 			lds1_run_until(now);
 		}
 	}
+	inslice = 0;
 	if(stopped && c->state != C_DEAD) {
 		if(halted && quiet)
 			c->state = C_HALT;	/* DDT may want to go on from there */
@@ -1171,7 +1334,7 @@ showcore(Core *c)
 		return;		/* a program has the screen */
 	coreimage = 1;
 	rascore = c;
-	screen_raster(c->m, 1024, 1024, 9);
+	screen_raster(c->m, 1024, c->size/0400, 9);	/* a smaller core is a lower picture */
 }
 
 /* DDT's :image, and what it does while it waits for a key */
