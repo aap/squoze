@@ -153,6 +153,7 @@ static void updatepi(void)
 	int up = L.stopint && stoppedp() && L.pi;
 	if (up != piup) {
 		piup = up;
+		if (ltrace) fprintf(stderr, "lds1: interrupt line %s, channel %d\n", up ? "up" : "down", L.pi);
 		if (H.pi) H.pi(H.h, L.pi, up);
 	}
 }
@@ -991,7 +992,10 @@ void lds1_cono(uint32_t e)
 	if (B(28)) L.progstop = 0;
 	if (B(29)) R(SR) &= ~SRBIT(C_HITF);
 	if (B(30) && L.iostop) { L.iostop = 0; step(); L.iostop = 1; }
-	if (B(32)) L.pi = e & 7;
+	/* the manual's figure says bit 32 allows the assignment, but its own
+	 * start-up routine, CONO DP,515304, assigns channel 4 with bit 32
+	 * clear; so a non-zero channel is taken either way */
+	if (B(32) || (e & 7)) L.pi = e & 7;
 #undef B
 	updatepi();
 }
