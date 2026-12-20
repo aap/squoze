@@ -20,8 +20,11 @@ in particular how to run things.
 * UNIX, Plan 9, Inferno
 * [Transputer](https://transputer.net/)
 * PDP-10
+* many others
 
 # Things in the garden
+
+TODO: this is kind of a duplicate of "Ideas"
 
 Languages:
 * PDP-10 machine code simulator with built-in DDT
@@ -29,6 +32,7 @@ Languages:
 	* B compiler
 	* PDP-10 assembler
 * B PDP-10 native code generator (lisp, external)
+* a simple shell
 
 Various:
 * garden.asm, fable's zen-garden
@@ -126,18 +130,31 @@ Recently built a funny 40-year spanning 3d pipeline [sgi_ge](not pushed yet).
 TODO: think about a vector/quaternion coprocessor,
 perhaps inspired by the GE.
 
-## 3D graphics
+## Graphics
+
+### 2D
+
+idea: take the term "core image" literally: a picture to look at.
+There are various ways to do this. Currently an RGB333 format for 4 pixels per word,
+giving a 1024x1024 framebuffer.
+Or bitmapped for running 1920x1080 fullscreen.
+
+Uses SDL2 and supports the linux fb with `SDL_VIDEODRIVER=kmsdrm` (be careful with the latter though).
+
+ideas: raytracing, GUI
+
+### 3D
 
 A simple GL-style interface for actual 3D drawing.
 Together with a geometry coprocessor this could be fun.
 
 idea: 3D TRON lightcycle game for PDP10.
 
-## 2D graphics
+### E&S LDS-1
 
-TODO: A raster display, for all sorts of drawing
+We currently have a simulation of the E&S LDS-1, including bindings for B.
 
-ideas: raytracing, GUI
+TODO: do more with this
 
 ## GUI
 
@@ -156,6 +173,8 @@ All 2D and 3D drawing probably through something like plan 9's devdraw.
 
 idea: implement a new take on the GRAIL system based on a RAND tablet
 and a display for IBM 360.
+
+Could use the LDS-1?
 
 [video](https://www.youtube.com/watch?v=2Cq8S3jzJiQ)
 [GRAIL](https://www.rand.org/content/dam/rand/pubs/research_memoranda/2005/RM5999.pdf)
