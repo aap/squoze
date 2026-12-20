@@ -1949,8 +1949,12 @@ again:
 	switch(op >> 6) {
 	case 0:
 		if(!testmode && op >= 040 && op <= 052) { uuo(op, ac, ea); return; }
-		if(op >= 001 && op <= 037) {
-			/* LUUO, the real thing */
+		if(op >= 001 && op <= 037 || mem[041] != 0 && !testmode) {
+			/* LUUO, the real thing.  The operations we have no use
+			 * for ourselves, 000 and 053 to 077, go the same way if
+			 * the program has put something at 41 to take them: the
+			 * programs of the bare machine and of ITS use them for
+			 * their own purposes (MIDAS reports its errors so). */
 			mem[040] = (W)op<<27 | (W)ac<<23 | ea;
 			inst = mem[041];
 			goto again;
