@@ -47,3 +47,6 @@ midas/*.rel
 midas/midas.new
 midas/midas.bin
 midas/onetwo.bin
+tops10/uuo.bin
+tops10/test/hello.rel
+tops10/test/hello.lst

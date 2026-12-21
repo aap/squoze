@@ -70,6 +70,8 @@ char **hostargv;
 static int64_t sx(W w) { return w&SGN ? (int64_t)w - ((int64_t)1<<36) : (int64_t)w; }
 static W swap(W w) { return (w<<18 | w>>18) & FW; }
 
+static uint32_t compat;	/* where another system's calls are, in the core */
+
 static void
 die(const char *msg, W inst)
 {
@@ -1960,6 +1962,16 @@ again:
 
 	switch(op >> 6) {
 	case 0:
+		/* A program of another system has its calls where ours are.
+		 * With that system's calls loaded into its core (-p), what
+		 * it does below them goes to them, as an LUUO would, and
+		 * ours are for them to use. */
+		if(compat && op >= 040 && ((pc-1) & RT) < compat) {
+			mem[compat] = (W)op<<27 | (W)ac<<23 | ea;
+			mem[compat+1] = pc;
+			pc = compat + 2;
+			return;
+		}
 		if(!testmode && op >= 040 && op <= 052) { uuo(op, ac, ea); return; }
 		if(op >= 001 && op <= 037 || mem[041] != 0 && !testmode) {
 			/* LUUO, the real thing.  The operations we have no use
@@ -2573,6 +2585,7 @@ loadfile(const char *path)
 
 int ddtmain(int argc, char *argv[]);
 static int wantimage;
+static char *compatfile;
 static int dump;
 
 /* The display's view of the garden: memory is attached when a core first
@@ -2618,6 +2631,7 @@ main(int argc, char *argv[])
 			return loadsblk(f, stdout) < 0;
 		}
 		else if(strcmp(argv[1], "-i") == 0) wantimage = 1;
+		else if(strcmp(argv[1], "-p") == 0 && argc > 2) { compatfile = argv[2]; argc--; argv++; }
 		else if(strcmp(argv[1], "-D") == 0) dump = 1;
 		else if(strcmp(argv[1], "-T") == 0) {
 			vectest(stdin);
@@ -2641,6 +2655,11 @@ main(int argc, char *argv[])
 	hostargv = argv+1;
 
 	start = loadfile(argv[1]);
+	if(start >= 0 && compatfile) {
+		if(loadfile(compatfile) < 0)
+			return 1;
+		compat = 0700000;
+	}
 	if(start < 0) {
 		fprintf(stderr, "%s: can't load\n", argv[1]);
 		return 2;

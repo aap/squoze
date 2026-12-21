@@ -1,0 +1,6 @@
+#!/bin/sh
+# MACRO-10 in the garden: DEC's assembler as BBN and IMSSS ran it on
+# TENEX, with TOPS-10's calls done by tops10/uuo.midas.  It reads its
+# commands as it always did:   echo 'PROG,PROG_PROG' | tops10/macro
+d=$(dirname "$0")
+exec "$d/../run10" -p "$d/uuo.bin" "$d/macro.sav"

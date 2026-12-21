@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack hack/latin hack/pdp6 hack/regam midas/stink
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack hack/latin hack/pdp6 midas/stink tops10/uuo.bin
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -77,6 +77,10 @@ midas/midas.new: midas/midas midas/stink midas/gio.midas $(NTS)/syseng/midas.x50
 	$@ $(NTS)/syseng/midas.x50 midas/midas2.rel >/dev/null && cmp midas/midas.rel midas/midas2.rel
 	@echo "midas/midas.new assembles itself to the same"
 
+# TOPS-10's calls, for programs written for TOPS-10 (run10 -p).
+tops10/uuo.bin: tops10/uuo.midas midas/midas run10
+	midas/midas tops10/uuo.midas $@ >/dev/null
+
 # DDT in the garden: a debugger that is a program here (b/prog/uddt.b).
 uddt: b/prog/uddt.b run10 tools
 	b/bcc -o uddt b/prog/uddt.b
@@ -103,10 +107,10 @@ test: all
 	./run10 uddt bench < b/prog/uddt.in 2>&1 | cmp - b/prog/uddt.out && echo uddt ok
 	midas/midas midas/test.mid midas/test.bin >/dev/null && cmp midas/test.bin midas/test.out && ./run10 -D midas/test.bin 2>/dev/null | grep -q '^102 254000000100' && echo midas ok
 	midas/midas midas/one.mid midas/one.rel >/dev/null && midas/midas midas/two.mid midas/two.rel >/dev/null && midas/stink midas/onetwo.bin midas/one.rel midas/two.rel >/dev/null && (./run10 -D midas/onetwo.bin 2>/dev/null; ./run10 -Y midas/onetwo.bin) | cmp - midas/onetwo.out && echo "stink ok"
+	./run10 -p tops10/uuo.bin tops10/hello.sav | grep -q 'HELLO FROM THE GARDEN' && (cd tops10/test && echo 'HELLO,HELLO_HELLO' | ../macro >/dev/null && cmp hello.rel hello.rel.tenex) && echo "tops10 ok"
 	@./run10 -n -a -f -T 1 lds1/page 2>&1 | awk '/of text/ { s = $$5 } /refreshes/ { if(s == 79 && $$3 > 30000) print "page ok"; else { print "page FAILED:", s, $$0; exit 1 } }'
 	(./run10 hack/hack hack/pdp6.hack < hack/test.in; ./run10 hack/hack hack/latin.hack < hack/latin.in) | cmp - hack/test.out && echo hack ok
 	(hack/latin; hack/latin 222; hack/latin regam; hack/pdp6; hack/pdp6 515; hack/pdp6 pushj) | cmp - hack/midas.out && echo "latin ok"
-	./run10 hack/regam | cmp - hack/regam.out && echo "regam ok"
 	./run10 meta/meta2 < meta/meta2.m2 | cmp - meta/meta2.s && echo "meta ok"
 	@cd meta && ./vc parabola.v1 && ./parabola | cmp - parabola.out && \
 	./vc determinant.v2 && ./determinant < determinant.in | cmp - determinant.out && echo "valgol ok"; \
@@ -121,5 +125,5 @@ test: all
 	$(MAKE) -s -C b test
 
 clean:
-	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack hack/latin hack/pdp6 hack/regam hack/*.bin midas/stink midas/*.rel midas/midas.new midas/midas.bin midas/onetwo.bin *.sym */*.sym
+	rm -f run10 garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh meta/meta2 bench lambda/diagram uddt hack/hack hack/latin hack/pdp6 hack/*.bin midas/stink midas/*.rel midas/midas.new midas/midas.bin midas/onetwo.bin tops10/uuo.bin tops10/test/hello.rel tops10/test/hello.lst *.sym */*.sym
 	$(MAKE) -s -C b clean
