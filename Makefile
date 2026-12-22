@@ -1,7 +1,7 @@
 CFLAGS=-O2 -Wall -Wno-parentheses
 DDT=ddt/fe.c ddt/cmd.c ddt/be10.c ddt/pdp6common.c
 
-all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack hack/latin hack/pdp6 midas/stink tops10/uuo.bin
+all: run10 tools garden lambda/lambda hakmem/hakmem cores/cores lds1/cube lds1/page raster/sketch raster/image raster/blocks raster/type raster/term sh bench meta/meta2 lambda/diagram uddt hack/hack hack/latin hack/pdp6 midas/stink tops10/uuo.bin its/uuo.bin
 
 # one program: run10 runs, run10 -d (or the name ddt) debugs
 # The screen is SDL's, where there is one: a window, or the bare console
@@ -81,6 +81,9 @@ midas/midas.new: midas/midas midas/stink midas/gio.midas $(NTS)/syseng/midas.x50
 tops10/uuo.bin: tops10/uuo.midas midas/midas run10
 	midas/midas tops10/uuo.midas $@ >/dev/null
 
+its/uuo.bin: its/uuo.midas midas/midas run10
+	midas/midas its/uuo.midas $@ >/dev/null
+
 # DDT in the garden: a debugger that is a program here (b/prog/uddt.b).
 uddt: b/prog/uddt.b run10 tools
 	b/bcc -o uddt b/prog/uddt.b
@@ -108,6 +111,7 @@ test: all
 	midas/midas midas/test.mid midas/test.bin >/dev/null && cmp midas/test.bin midas/test.out && ./run10 -D midas/test.bin 2>/dev/null | grep -q '^102 254000000100' && echo midas ok
 	midas/midas midas/one.mid midas/one.rel >/dev/null && midas/midas midas/two.mid midas/two.rel >/dev/null && midas/stink midas/onetwo.bin midas/one.rel midas/two.rel >/dev/null && (./run10 -D midas/onetwo.bin 2>/dev/null; ./run10 -Y midas/onetwo.bin) | cmp - midas/onetwo.out && echo "stink ok"
 	./run10 -p tops10/uuo.bin tops10/hello.sav | grep -q 'HELLO FROM THE GARDEN' && (cd tops10/test && echo 'HELLO,HELLO_HELLO' | ../macro >/dev/null && cmp hello.rel hello.rel.tenex) && echo "tops10 ok"
+	midas/midas midas/one.mid its/one.rel >/dev/null && midas/midas midas/two.mid its/two.rel >/dev/null && (cd its && ./stink onetwo.bin one.rel two.rel >/dev/null) && [ "$$(./run10 -D its/onetwo.bin 2>/dev/null | grep '^1')" = "$$(./run10 -D midas/onetwo.bin 2>/dev/null | grep '^1')" ] && echo "its stink ok"
 	@./run10 -n -a -f -T 1 lds1/page 2>&1 | awk '/of text/ { s = $$5 } /refreshes/ { if(s == 79 && $$3 > 30000) print "page ok"; else { print "page FAILED:", s, $$0; exit 1 } }'
 	(./run10 hack/hack hack/pdp6.hack < hack/test.in; ./run10 hack/hack hack/latin.hack < hack/latin.in) | cmp - hack/test.out && echo hack ok
 	(hack/latin; hack/latin 222; hack/latin regam; hack/pdp6; hack/pdp6 515; hack/pdp6 pushj) | cmp - hack/midas.out && echo "latin ok"

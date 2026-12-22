@@ -29,7 +29,7 @@ NDD 6000;
 dn[6000]; dv[6000]; ndd;	/* names for DDT: the name, its value */
 factor; reladr; useglo; adr; offset; comloc; start; times;
 aword; rhsum; undef; codef; indef; gparam;
-cpoint; save; skipping; flsh; cond;
+cpoint; save; skipping; flsh; cond; searching;
 tc; cks; ended; eof;
 bits; nbits;
 krel; kpt; kval1; kval2;
@@ -409,9 +409,11 @@ cend(cmd, name) {
 	else complain("loader command %o", cmd);
 }
 
-/* what follows is loaded only if names are, or are not, in the table */
-condition() {
-	extrn ended, skipping, flsh;
+/* what follows is loaded only if names are, or are not, in the table;
+   for a library (lib) a name counts only while it is asked for and not
+   yet defined, and it is the rest of the program that is left out */
+condition(lib) {
+	extrn ended, skipping, flsh, searching, sd;
 	auto w, ok, done, present;
 	ok = 1; done = 0;
 	while(1) {
@@ -423,13 +425,17 @@ condition() {
 				else ok = 1;
 			}
 			if(!done) {
-				present = lookup(w & 0077777777777) != -1;
+				present = lookup(w & 0077777777777);
+				present = lib ? (present != -1 && sd[present] == 1) : present != -1;
 				if(present == ((w >> 34) & 1)) ok = 0;
 			}
 		}
 	}
 out:
-	if(!ok) { skipping = 1; flsh = 0; }
+	if(!ok) {
+		if(lib) searching = 1;
+		else { skipping = 1; flsh = 0; }
+	}
 }
 
 /* ---- names for DDT: a program's own, as MIDAS hands them over */
@@ -462,7 +468,7 @@ ddsyms() {
 
 load(fn) {
 	extrn fin, tc, cks, ended, eof, nbits, adr, factor, offset, useglo, reladr;
-	extrn indef, gparam, aword, rhsum, skipping, flsh, cond, sk, sd;
+	extrn indef, gparam, aword, rhsum, skipping, flsh, cond, sk, sd, searching;
 	auto f, h, typ, name, a, i;
 	if((f = open(fn, 0)) < 0) {
 		printf("stink: no %s*n", fn);
@@ -481,7 +487,13 @@ load(fn) {
 		nbits = 0;
 		ended = 0;
 		name = 0;
-		if(skipping) {			/* inside what is not to be loaded */
+		if(searching) {			/* a library program nobody asked for */
+			if(typ == 4) {
+				a = rpb();
+				if(a & 0040000000000) searching = 0;
+			}
+			typ = 0;
+		} else if(skipping) {		/* inside what is not to be loaded */
 			if(typ == 012) { flsh--; skipping = flsh >= 0; }
 			else if(typ == 011 || (typ == 1 && (h & 0777777) == 5)) flsh++;
 			typ = 0;
@@ -503,7 +515,8 @@ load(fn) {
 			name = rpb() & 0077777777777;
 			cbegin();
 		} else if(typ == 010) ddsyms();
-		else if(typ == 011) condition();
+		else if(typ == 011) condition(0);
+		else if(typ == 5) condition(1);
 		else if(typ == 012 || typ == 0) ;
 		else complain("block of type %o", typ);
 		while(!ended) rpb();

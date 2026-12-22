@@ -1,0 +1,25 @@
+#!/bin/sh
+# The original time-sharing STINK (MUDSYS;TS STINK, STINK 121T) in the
+# garden, on its/uuo.midas for its system calls.
+#
+#	its/stink			type commands at it, as on ITS
+#	its/stink OUT IN ...		load the files in order and dump OUT
+#
+# The second form types  M file $ L $$  for each IN and  M file $ Y $$
+# for OUT.  STINK takes names of six letters and a second name, so the
+# files are linked under such names into ./.stink and loaded from there.
+d=$(cd "$(dirname "$0")" && pwd)
+run="$d/../run10 -p $d/uuo.bin $d/stink.bin"
+[ $# -eq 0 ] && exec $run
+out=$1; shift
+mkdir -p .stink || exit 1
+cmd=
+n=0
+for f; do
+	n=$((n+1))
+	cp "$f" .stink/l$n.rel || exit 1
+	cmd="$cmd$(printf 'ML%d REL\033L\033\033' $n)"
+done
+cmd="$cmd$(printf 'MOUT BIN\033Y\033\033')"
+(cd .stink && printf '%s' "$cmd" | $run 2>&1 | tr -d '\007' | awk 'NF') || true
+[ -f .stink/out.bin ] && mv .stink/out.bin "$out"

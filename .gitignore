@@ -50,3 +50,9 @@ midas/onetwo.bin
 tops10/uuo.bin
 tops10/test/hello.rel
 tops10/test/hello.lst
+its/uuo.bin
+its/*.rel
+its/onetwo.bin
+its/.stink/
+its/ts.stink.its
+backup.tap
